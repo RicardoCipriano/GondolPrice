@@ -1655,6 +1655,33 @@ async function downloadExportZip(vendor) {
   a.href = URL.createObjectURL(blob);
   a.download = fname;
   a.click();
+
+  if (vendor === "hypoink" && !localStorage.getItem("gp_hide_hypoink_tip")) {
+    const title = $("modeModalTitle");
+    const body = $("modeModalBody");
+    const foot = $("modeModalFoot");
+    title.textContent = "Como subir o .zip na plataforma Hypoink";
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.55;">
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:10px 12px;">
+          <strong>Arquivo baixado:</strong> <code>${esc(fname)}</code>
+        </div>
+        <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;">
+          <li>No painel da Hypoink (<strong>EPD Templates</strong>), <strong>não use</strong> o botão <em>Upload</em> no topo esquerdo (ele aceita apenas planilhas <code>.xlsx</code>).</li>
+          <li>Clique primeiro em <strong>+ New</strong>, escolha o <strong>Type</strong> da etiqueta (ex.: <code>ESL-21BWRY</code> ou <code>ESL-37BWRY</code>), preencha nome/código e salve.</li>
+          <li>Na tabela, clique no <strong>ícone cinza de Upload</strong> na linha do template criado e selecione este arquivo <code>.zip</code>.</li>
+        </ol>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#64748b;margin-top:4px;cursor:pointer;">
+          <input type="checkbox" id="chkHideHypoinkTip" /> Não mostrar esta dica novamente
+        </label>
+      </div>`;
+    foot.innerHTML = `<button class="btn btn-primary" data-close-modal="modeModal">Entendi</button>`;
+    foot.querySelector("[data-close-modal]").addEventListener("click", () => {
+      if ($("chkHideHypoinkTip")?.checked) localStorage.setItem("gp_hide_hypoink_tip", "1");
+      closeModal("modeModal");
+    });
+    openModal("modeModal");
+  }
 }
 
 /* ---------- MODE MODALS ---------- */
