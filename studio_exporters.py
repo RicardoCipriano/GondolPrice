@@ -125,6 +125,45 @@ def _format_price_parts(blk: Dict[str, Any]) -> Tuple[str, str, str]:
 
 # ==================== HYPOINK (.ZIP) ====================
 
+def _fabric_common(obj_id: str, otype: str, left: float, top: float, width: float, height: float,
+                   fill: Optional[str], stroke: Optional[str] = None, stroke_width: int = 0,
+                   angle: float = 0.0, bg: str = "", origin_x: str = "left") -> Dict[str, Any]:
+    return {
+        "type": otype,
+        "version": "5.3.0",
+        "originX": origin_x,
+        "originY": "top",
+        "left": round(left, 2),
+        "top": round(top, 2),
+        "width": round(width, 2),
+        "height": round(height, 2),
+        "fill": fill,
+        "stroke": stroke,
+        "strokeWidth": stroke_width,
+        "strokeDashArray": None,
+        "strokeLineCap": "butt",
+        "strokeDashOffset": 0,
+        "strokeLineJoin": "miter",
+        "strokeUniform": False,
+        "strokeMiterLimit": 4,
+        "scaleX": 1,
+        "scaleY": 1,
+        "angle": angle,
+        "flipX": False,
+        "flipY": False,
+        "opacity": 1,
+        "shadow": None,
+        "visible": True,
+        "backgroundColor": bg,
+        "fillRule": "nonzero",
+        "paintFirst": "fill",
+        "globalCompositeOperation": "source-over",
+        "skewX": 0,
+        "skewY": 0,
+        "id": obj_id,
+    }
+
+
 def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
     """Gera pacote ZIP compativel com a plataforma Hypoink (Fabric.js 5.3.0 + show.png + .cond)."""
     w = int(template.get("width") or 250)
@@ -132,29 +171,12 @@ def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
     paleta = str(template.get("paleta") or "BWRY")
     bg_color = _safe_hex(template.get("bg_color"), "#FFFFFF")
 
-    objects: List[Dict[str, Any]] = [
-        {
-            "type": "rect",
-            "version": "5.3.0",
-            "originX": "left",
-            "originY": "top",
-            "left": 0,
-            "top": 0,
-            "width": w,
-            "height": h,
-            "fill": bg_color,
-            "stroke": None,
-            "strokeWidth": 1,
-            "scaleX": 1,
-            "scaleY": 1,
-            "angle": 0,
-            "opacity": 1,
-            "visible": True,
-            "rx": 0,
-            "ry": 0,
-            "id": "workspace",
-        }
-    ]
+    workspace_obj = {
+        **_fabric_common("workspace", "rect", 0, 0, w, h, bg_color, stroke=None, stroke_width=1),
+        "rx": 0,
+        "ry": 0,
+    }
+    objects: List[Dict[str, Any]] = [workspace_obj]
 
     # Se o fundo for imagem ou procedural, inclui como imagem de fundo nao-bloqueante
     if template.get("bg_mode") in ("image", "procedural"):
@@ -163,21 +185,12 @@ def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
         buf_bg = io.BytesIO()
         bg_im.save(buf_bg, format="PNG")
         objects.append({
-            "type": "image",
-            "version": "5.3.0",
-            "originX": "left",
-            "originY": "top",
-            "left": 0,
-            "top": 0,
-            "width": w,
-            "height": h,
-            "scaleX": 1,
-            "scaleY": 1,
-            "angle": 0,
-            "opacity": 1,
-            "visible": True,
+            **_fabric_common(str(uuid.uuid4()), "image", 0, 0, w, h, "rgb(0,0,0)"),
+            "cropX": 0,
+            "cropY": 0,
+            "crossOrigin": None,
+            "filters": [],
             "src": "data:image/png;base64," + base64.b64encode(buf_bg.getvalue()).decode("ascii"),
-            "id": str(uuid.uuid4()),
         })
 
     for blk in template.get("blocks", []):
@@ -197,25 +210,9 @@ def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
             bcol = _safe_hex(blk.get("border_color"), "#000000") if bw_px > 0 else None
             rad = int(blk.get("radius") or 0)
             objects.append({
-                "type": "rect",
-                "version": "5.3.0",
-                "originX": "left",
-                "originY": "top",
-                "left": bx,
-                "top": by,
-                "width": bw,
-                "height": bh,
-                "fill": fg,
-                "stroke": bcol,
-                "strokeWidth": bw_px,
-                "scaleX": 1,
-                "scaleY": 1,
-                "angle": rot,
-                "opacity": 1,
-                "visible": True,
+                **_fabric_common(obj_id, "rect", bx, by, bw, bh, fg, stroke=bcol, stroke_width=bw_px, angle=rot),
                 "rx": rad,
                 "ry": rad,
-                "id": obj_id,
             })
 
         elif btype in ("text", "date", "time"):
@@ -228,116 +225,100 @@ def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
             fid = blk.get("font_family") or "arial_bold"
             fsz = int(blk.get("font_size") or 14)
             objects.append({
-                "type": "textbox",
-                "version": "5.3.0",
-                "originX": "left",
-                "originY": "top",
-                "left": bx,
-                "top": by,
-                "width": bw,
-                "height": bh,
-                "fill": fg,
-                "stroke": None,
-                "strokeWidth": 0,
-                "scaleX": 1,
-                "scaleY": 1,
-                "angle": rot,
-                "opacity": 1,
-                "visible": True,
+                **_fabric_common(obj_id, "textbox", bx, by, bw, bh, fg, angle=rot),
                 "fontFamily": _FONT_NAME_MAP.get(fid, "Arial"),
                 "fontWeight": "bold" if fid in _BOLD_FONTS else "normal",
                 "fontSize": fsz,
                 "text": txt,
                 "underline": bool(blk.get("underline", False)),
+                "overline": False,
                 "linethrough": bool(blk.get("strikethrough", False)),
                 "textAlign": blk.get("text_align", "left"),
                 "fontStyle": "normal",
                 "lineHeight": 1.08,
+                "textBackgroundColor": "",
+                "charSpacing": 0,
+                "styles": [],
+                "direction": "ltr",
+                "path": None,
+                "pathStartOffset": 0,
+                "pathSide": "left",
+                "pathAlign": "baseline",
+                "minWidth": 20,
+                "splitByGrapheme": False,
                 "bind": blk.get("bind") or "",
-                "id": obj_id,
             })
 
         elif btype == "number":
-            price_dot, _, _ = _format_price_parts(blk)
+            price_dot, inteiro, _ = _format_price_parts(blk)
             fid = blk.get("font_family") or "arial_black"
             fsz = int(blk.get("font_size") or 42)
             prefix = str(blk.get("prefix", "R$"))
+            p_w = max(18.0, min(26.0, bw * 0.24)) if prefix else 0.0
             if prefix:
-                p_w = max(20.0, min(32.0, bw * 0.25))
                 if blk.get("pill_prefix", True):
                     objects.append({
-                        "type": "rect",
-                        "version": "5.3.0",
-                        "originX": "left",
-                        "originY": "top",
-                        "left": bx,
-                        "top": by + 2,
-                        "width": p_w,
-                        "height": 14,
-                        "fill": _safe_hex(blk.get("pill_bg"), "#FF0000"),
-                        "stroke": None,
-                        "strokeWidth": 0,
-                        "scaleX": 1,
-                        "scaleY": 1,
-                        "angle": 0,
+                        **_fabric_common(str(uuid.uuid4()), "rect", bx, by + 2, p_w, 13, _safe_hex(blk.get("pill_bg"), "#FF0000")),
                         "rx": 3,
                         "ry": 3,
-                        "visible": True,
-                        "id": str(uuid.uuid4()),
                     })
                 objects.append({
-                    "type": "textbox",
-                    "version": "5.3.0",
-                    "originX": "left",
-                    "originY": "top",
-                    "left": bx + 2,
-                    "top": by + 3,
-                    "width": p_w,
-                    "height": 14,
-                    "fill": _safe_hex(blk.get("pill_fg"), "#FFFFFF") if blk.get("pill_prefix", True) else fg,
+                    **_fabric_common(str(uuid.uuid4()), "textbox", bx + 1, by + 3, p_w, 12,
+                                     _safe_hex(blk.get("pill_fg"), "#FFFFFF") if blk.get("pill_prefix", True) else fg),
                     "fontFamily": "Arial",
                     "fontWeight": "bold",
-                    "fontSize": 10,
+                    "fontSize": 9,
                     "text": prefix,
+                    "underline": False,
+                    "overline": False,
+                    "linethrough": False,
                     "textAlign": "center",
+                    "fontStyle": "normal",
+                    "lineHeight": 1.05,
+                    "textBackgroundColor": "",
+                    "charSpacing": 0,
+                    "styles": [],
+                    "direction": "ltr",
+                    "path": None,
+                    "pathStartOffset": 0,
+                    "pathSide": "left",
+                    "pathAlign": "baseline",
+                    "minWidth": 16,
+                    "splitByGrapheme": False,
                     "bind": prefix,
-                    "visible": True,
-                    "id": str(uuid.uuid4()),
                 })
 
+            # Ajusta fontSize1/2 para caber dentro de avail_w sem vazar pela direita
+            avail_w = max(28.0, bw - p_w - 2)
+            max_by_h = max(12, int(bh * 0.85))
+            max_by_w = max(12, int(avail_w / max(1.8, (len(inteiro) * 0.62 + 1.05))))
+            fit_fsz = min(fsz, max_by_h, max_by_w)
             objects.append({
-                "type": "hprice",
-                "version": "5.3.0",
-                "originX": "left",
-                "originY": "top",
-                "left": bx + (24 if prefix else 0),
-                "top": by,
-                "width": max(30.0, bw - (24 if prefix else 0)),
-                "height": bh,
-                "fill": fg,
-                "stroke": None,
-                "strokeWidth": 0,
-                "scaleX": 1,
-                "scaleY": 1,
-                "angle": rot,
-                "visible": True,
+                **_fabric_common(obj_id, "hprice", bx + p_w + 2, by, avail_w, bh, fg, angle=rot),
                 "dot": str(blk.get("dec_sep", ",")),
                 "text": price_dot,
                 "fontFamily1": _FONT_NAME_MAP.get(fid, "Arial"),
                 "fontFamily2": _FONT_NAME_MAP.get(fid, "Arial"),
-                "fontSize1": fsz,
-                "fontSize2": max(10, round(fsz * 0.48)),
+                "fontSize1": fit_fsz,
+                "fontSize2": max(9, round(fit_fsz * 0.48)),
                 "fontWeight1": "bold",
                 "fontWeight2": "bold",
+                "fontStyle1": "normal",
+                "fontStyle2": "normal",
+                "linethrough1": False,
+                "linethrough2": False,
+                "underline1": False,
+                "underline2": False,
                 "decimal_size": 2,
                 "decimal_mode": "ceil",
                 "integer_mode": "thousandth",
                 "integer_symbol_char": str(blk.get("group_sep", ".")),
+                "slash_mode": "default",
+                "slash_line_stroke_width": 1,
                 "prefix": "",
                 "suffix": str(blk.get("suffix", "")),
                 "bind": blk.get("bind") or "#pp",
                 "deltaY": 2,
-                "id": obj_id,
             })
 
         elif btype == "qrcode":
@@ -345,20 +326,11 @@ def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
             bg_q = _safe_hex(blk.get("bg_color"), "#FFFFFF")
             qsz = max(24, int(min(bw, bh)))
             objects.append({
-                "type": "qrcode",
-                "version": "5.3.0",
-                "originX": "left",
-                "originY": "top",
-                "left": bx,
-                "top": by,
-                "width": qsz,
-                "height": qsz,
-                "fill": fg,
-                "backgroundColor": bg_q,
-                "scaleX": 1,
-                "scaleY": 1,
-                "angle": rot,
-                "visible": True,
+                **_fabric_common(obj_id, "qrcode", bx, by, qsz, qsz, fg, bg=bg_q, angle=rot),
+                "cropX": 0,
+                "cropY": 0,
+                "crossOrigin": None,
+                "filters": [],
                 "src": _make_qr_data_url(qtxt, fg, bg_q, qsz),
                 "text": qtxt,
                 "qrVersion": -1,
@@ -366,29 +338,18 @@ def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
                 "qrScale": 2,
                 "margin": 0,
                 "bind": blk.get("bind") or "#pqr",
-                "id": obj_id,
             })
 
         else:
-            # Blocos especiais (Selos, Atacarejo, Icones, Barcode, Formas, Imagens) -> PNG transparente
             b64, ix, iy, iw, ih = _render_single_block_png_b64(blk, paleta, w, h)
             objects.append({
-                "type": "image",
-                "version": "5.3.0",
-                "originX": "left",
-                "originY": "top",
-                "left": ix,
-                "top": iy,
-                "width": iw,
-                "height": ih,
-                "scaleX": 1,
-                "scaleY": 1,
-                "angle": 0,
-                "opacity": 1,
-                "visible": True,
+                **_fabric_common(obj_id, "image", ix, iy, iw, ih, "rgb(0,0,0)"),
+                "cropX": 0,
+                "cropY": 0,
+                "crossOrigin": None,
+                "filters": [],
                 "src": b64,
                 "bind": blk.get("bind") or "",
-                "id": obj_id,
             })
 
     # Renderiza show.png oficial 1:1
@@ -397,7 +358,17 @@ def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
     show_im.save(show_buf, format="PNG", optimize=True)
 
     file_hash = uuid.uuid4().hex[:13]
-    fabric_doc = {"version": "5.3.0", "objects": objects}
+    clip_obj = {
+        **_fabric_common("clip", "rect", 0, 0, w, h, "rgb(0,0,0)"),
+        "rx": 0,
+        "ry": 0,
+    }
+    clip_obj.pop("id", None)
+    fabric_doc = {
+        "version": "5.3.0",
+        "objects": objects,
+        "clipPath": clip_obj,
+    }
 
     zbuf = io.BytesIO()
     with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as zf:
