@@ -19,7 +19,6 @@
 
       <nav class="mode-tabs" id="modeTabs">
         <button class="mode-tab active" data-mode="visual">Visual Drag &amp; Drop</button>
-        <button class="mode-tab mode-tab-inactive" data-mode="fundos" disabled title="Reservado para futuras ideias">Fundos &amp; Camadas <span class="badge-inactive">Inativo</span></button>
         <button class="mode-tab" data-mode="presets">Meus Presets</button>
         <button class="mode-tab" data-mode="dither">Importar Arte + Dither</button>
         <button class="mode-tab" data-mode="json">JSON / Código</button>
@@ -31,6 +30,8 @@
         <button class="btn btn-ghost" id="btnSaveTemplate" title="Salvar projeto no banco">💾 Salvar</button>
         <button class="btn btn-secondary" id="btnExportJson" title="Baixar JSON">JSON</button>
         <button class="btn btn-secondary" id="btnExportPng" title="Baixar PNG 1:1 para ESL">⬇ PNG 1:1</button>
+        <button class="btn btn-secondary" id="btnExportHypoink" title="Exportar pacote ZIP editável para nuvem Hypoink">⬇ Hypoink (.zip)</button>
+        <button class="btn btn-secondary" id="btnExportZkong" title="Exportar pacote ZIP editável para nuvem Zkong">⬇ Zkong (.zip)</button>
         <button class="btn btn-primary" id="btnPreviewModal">👁 Preview E-Paper</button>
         <button class="btn btn-ghost" id="btnLogout" title="Encerrar sessão administrativa" style="border-color:rgba(255,255,255,0.2);color:#e2e8f0;">Sair</button>
       </div>
@@ -339,6 +340,6 @@
     <button class="danger" data-ctx="del">🗑 Excluir elemento</button>
   </div>
 
-  <script src="/static/app.js?v=18"></script>
+  <script src="/static/app.js?v=19"></script>
 </body>
 </html>

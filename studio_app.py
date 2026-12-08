@@ -32,6 +32,7 @@ from studio_db import (
     save_template_db,
     upsert_label_model,
 )
+from studio_exporters import export_hypoink_zip, export_zkong_zip
 from studio_hardware import build_hardware_frame
 from studio_models import (
     BIND_FIELDS,
@@ -323,6 +324,26 @@ def api_export(req: RenderRequest) -> Response:
     return Response(
         content=buf.getvalue(),
         media_type="image/png",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/export/hypoink")
+def api_export_hypoink(req: RenderRequest) -> Response:
+    raw_zip, filename = export_hypoink_zip(req.template)
+    return Response(
+        content=raw_zip,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/export/zkong")
+def api_export_zkong(req: RenderRequest) -> Response:
+    raw_zip, filename = export_zkong_zip(req.template)
+    return Response(
+        content=raw_zip,
+        media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

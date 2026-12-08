@@ -1634,6 +1634,29 @@ async function downloadExportPng() {
   a.click();
 }
 
+async function downloadExportZip(vendor) {
+  const resp = await fetch(`/api/export/${vendor}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      template: state.template,
+      use_bind_data: state.useBindData,
+    }),
+  });
+  if (!resp.ok) {
+    alert(`Erro ao exportar para ${vendor.toUpperCase()}.`);
+    return;
+  }
+  const disp = resp.headers.get("Content-Disposition") || "";
+  const m = disp.match(/filename="([^"]+)"/);
+  const fname = m ? m[1] : `${vendor}_${(state.template.name || "template").replace(/\s+/g, "_")}.zip`;
+  const blob = await resp.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fname;
+  a.click();
+}
+
 /* ---------- MODE MODALS ---------- */
 async function openModeModal(mode) {
   const title = $("modeModalTitle");
@@ -2020,6 +2043,8 @@ function bindEvents() {
   $("btnPreviewModal").addEventListener("click", openPreviewModal);
   $("previewScaleSelect").addEventListener("change", refreshPreviewModal);
   $("btnExportPng").addEventListener("click", downloadExportPng);
+  $("btnExportHypoink")?.addEventListener("click", () => downloadExportZip("hypoink"));
+  $("btnExportZkong")?.addEventListener("click", () => downloadExportZip("zkong"));
   $("btnDownloadFromPreview").addEventListener("click", downloadExportPng);
   $("btnExportJson").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(state.template, null, 2)], { type: "application/json" });
