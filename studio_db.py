@@ -1,4 +1,5 @@
 """Camada de persistencia SQLite e autenticacao do GondolPrice."""
+import base64
 import datetime as dt
 import hashlib
 import hmac
@@ -19,6 +20,10 @@ LEGACY_TEMPLATES_DIR = BASE_DIR / "templates_studio"
 
 SESSION_COOKIE_NAME = "gp_session"
 PBKDF2_ITERATIONS = 180_000
+_SESSION_SECRET = (
+    os.environ.get("GP_SESSION_SECRET")
+    or "gp-studio-session-key-2026-gondolprice-v2"
+).encode("utf-8")
 
 
 def _now_iso() -> str:
@@ -202,24 +207,76 @@ def authenticate_user(username: str, password: str) -> Optional[Dict[str, Any]]:
         }
 
 
-def create_session(user_id: int, remember: bool = False) -> str:
-    token = secrets.token_urlsafe(32)
+def _sign_session_payload(payload: Dict[str, Any]) -> str:
+    raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(_SESSION_SECRET, b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def _verify_session_token(token: str) -> Optional[Dict[str, Any]]:
+    if "." not in token:
+        return None
+    try:
+        b64, sig = token.split(".", 1)
+        expected = hmac.new(_SESSION_SECRET, b64.encode("ascii"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        padded = b64 + "=" * (-len(b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+        if int(payload.get("exp", 0)) <= int(dt.datetime.now(dt.timezone.utc).timestamp()):
+            return None
+        return {
+            "id": int(payload.get("uid", 1)),
+            "username": str(payload.get("un", "gondolprice")),
+            "display_name": str(payload.get("dn", "Administrador GondolPrice")),
+            "role": str(payload.get("role", "admin")),
+        }
+    except Exception:
+        return None
+
+
+def create_session(user_id: int, remember: bool = False, user: Optional[Dict[str, Any]] = None) -> str:
     now = dt.datetime.now(dt.timezone.utc)
     ttl_hours = 24 * 30 if remember else 12
     expires = now + dt.timedelta(hours=ttl_hours)
-    with get_conn() as conn:
-        # Limpa sessoes expiradas
-        conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now.isoformat(),))
-        conn.execute(
-            "INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-            (token, user_id, now.isoformat(), expires.isoformat()),
-        )
+
+    if user is None:
+        with get_conn() as conn:
+            row = conn.execute(
+                "SELECT id, username, display_name, role FROM users WHERE id = ?", (user_id,)
+            ).fetchone()
+            user = dict(row) if row else {"id": user_id, "username": "gondolprice", "display_name": "Administrador GondolPrice", "role": "admin"}
+
+    token = _sign_session_payload({
+        "uid": user["id"],
+        "un": user["username"],
+        "dn": user["display_name"],
+        "role": user["role"],
+        "exp": int(expires.timestamp()),
+        "jti": secrets.token_hex(8),
+    })
+
+    try:
+        with get_conn() as conn:
+            conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now.isoformat(),))
+            conn.execute(
+                "INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+                (token, user_id, now.isoformat(), expires.isoformat()),
+            )
+    except Exception:
+        pass
     return token
 
 
 def get_session_user(token: Optional[str]) -> Optional[Dict[str, Any]]:
     if not token:
         return None
+    # 1. Validacao stateless HMAC (funciona entre multiplas instancias Serverless na Vercel)
+    stateless_user = _verify_session_token(token)
+    if stateless_user:
+        return stateless_user
+    # 2. Fallback para sessoes legadas no SQLite local
     now_iso = _now_iso()
     with get_conn() as conn:
         row = conn.execute(

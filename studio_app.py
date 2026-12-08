@@ -153,7 +153,7 @@ def api_login(req: LoginRequest) -> JSONResponse:
     user = authenticate_user(req.username, req.password)
     if not user:
         raise HTTPException(status_code=401, detail="Usuário ou senha inválidos.")
-    token = create_session(user["id"], remember=req.remember)
+    token = create_session(user["id"], remember=req.remember, user=user)
     resp = JSONResponse({"ok": True, "user": user})
     max_age = 60 * 60 * 24 * 30 if req.remember else 60 * 60 * 12
     resp.set_cookie(
@@ -161,6 +161,7 @@ def api_login(req: LoginRequest) -> JSONResponse:
         value=token,
         httponly=True,
         samesite="lax",
+        secure=bool(os.environ.get("VERCEL")),
         max_age=max_age,
         path="/",
     )
