@@ -392,17 +392,22 @@ def _zkong_hardware_str(paleta: str) -> str:
     }.get(paleta, "Blackwhitered")
 
 
+# Especificacoes oficiais do banco de hardware Zkong Cloud (width, height, size)
+_ZKONG_OFFICIAL_SPECS: List[Tuple[int, int, str]] = [
+    (152, 152, "1.54"),
+    (250, 122, "2.13"),
+    (296, 128, "2.9"),
+    (400, 300, "4.2"),
+    (648, 480, "5.8"),
+    (800, 480, "7.5"),
+    (960, 640, "10.2"),
+]
+
+
 def _zkong_norm_wh(w: int, h: int) -> Tuple[int, int, str]:
-    """Mapeia resolucoes Hypoink proximas para as resolucoes oficiais suportadas pela Zkong."""
-    if w == 250 and h == 128:
-        return 250, 122, "2.13"
-    if w == 296 and h == 128:
-        return 296, 128, "2.9"
-    if w == 400 and h == 300:
-        return 400, 300, "4.2"
-    if w == 800 and h == 480:
-        return 800, 480, "7.5"
-    return w, h, "2.13"
+    """Encontra sempre a especificacao oficial Zkong mais proxima (mesmo se o usuario redimensionou o canvas)."""
+    best = min(_ZKONG_OFFICIAL_SPECS, key=lambda s: (s[0] - w) ** 2 + (s[1] - h) ** 2)
+    return best
 
 
 def _zkong_element_base(layer: int, etype: int, x: int, y: int, w: int, h: int, **extra: Any) -> Dict[str, Any]:
@@ -480,6 +485,7 @@ def export_zkong_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
     src_w = int(template.get("width") or 250)
     src_h = int(template.get("height") or 128)
     w, h, inch_str = _zkong_norm_wh(src_w, src_h)
+    sx_scale = w / max(1, src_w)
     sy_scale = h / max(1, src_h)
     paleta = str(template.get("paleta") or "BWRY")
     hw_str = _zkong_hardware_str(paleta)
@@ -490,7 +496,11 @@ def export_zkong_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
 
     def push_el(etype: int, x: int, y: int, bw: int, bh: int, **extra: Any) -> None:
         nonlocal layer_idx
-        elements.append(_zkong_element_base(layer_idx, etype, x, y, bw, bh, **extra))
+        cx = max(0, min(w - 2, x))
+        cy = max(0, min(h - 2, y))
+        cw = max(2, min(w - cx, bw))
+        ch = max(2, min(h - cy, bh))
+        elements.append(_zkong_element_base(layer_idx, etype, cx, cy, cw, ch, **extra))
         layer_idx += 1
 
     bg_zk = _zkong_color(template.get("bg_color"), hw_str, "#FFFFFF")
@@ -502,9 +512,9 @@ def export_zkong_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
         if blk.get("visible", True) is False:
             continue
         btype = blk.get("type", "text")
-        bx = int(round(blk.get("x", 0)))
+        bx = int(round(blk.get("x", 0) * sx_scale))
         by = int(round(blk.get("y", 0) * sy_scale))
-        bw = max(4, int(round(blk.get("w", 60))))
+        bw = max(4, int(round(blk.get("w", 60) * sx_scale)))
         bh = max(2, int(round(blk.get("h", 30) * sy_scale)))
         rot = int(round(blk.get("rotation", 0) or 0))
         fg = _zkong_color(blk.get("color"), hw_str, "#000000")
