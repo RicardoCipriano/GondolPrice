@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+
+# Banco SQLite local (gerado e semeado automaticamente no startup)
+gondolprice.db
+gondolprice.db-wal
+gondolprice.db-shm
+
+# Arquivos temporarios de testes/experimentos
+saida/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GondolPrice — Acesso ao Estúdio</title>
+  <link rel="stylesheet" href="/static/login.css?v=1" />
+</head>
+<body class="is-booting">
+  <div class="login-layout">
+    <!-- PAINEL ESQUERDO: HARDWARE E-PAPER REALISTA -->
+    <section class="showcase-panel" aria-label="Demonstração GondolPrice">
+      <div class="showcase-top">
+        <div class="showcase-brand">
+          <img src="/static/logo.png?v=2" alt="GondolPrice" class="showcase-logo" />
+          <span class="showcase-wordmark">GondolPrice</span>
+        </div>
+        <div class="showcase-tag">ESL STUDIO • v2.0</div>
+      </div>
+
+      <div class="showcase-center">
+        <div class="esl-stage">
+          <div class="esl-hardware">
+            <div class="esl-bezel-left">
+              <span class="esl-led" id="eslLed" title="Status de sincronização"></span>
+              <span class="esl-nfc" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+                  <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+                  <line x1="12" y1="20" x2="12.01" y2="20"/>
+                </svg>
+              </span>
+            </div>
+
+            <div class="esl-screen" id="eslScreen">
+              <!-- Camada de varredura E-Ink na inicialização -->
+              <div class="eink-flash" id="einkFlash"></div>
+              <div class="eink-scanline" id="einkScanline"></div>
+
+              <div class="esl-content" id="eslContent">
+                <div class="esl-header-bar">
+                  <span class="esl-badge-offer">OFERTA GÔNDOLA</span>
+                  <span class="esl-sku">SKU 7894900011</span>
+                </div>
+                <div class="esl-product-name">CAFÉ TORRADO GOURMET 500G</div>
+                <div class="esl-price-row">
+                  <div class="esl-price-old">
+                    <span class="old-lbl">DE R$ 31,90</span>
+                    <span class="unit-lbl">R$ 49,80 / KG</span>
+                  </div>
+                  <div class="esl-price-now">
+                    <span class="rs-pill">R$</span>
+                    <span class="price-int">24</span>
+                    <span class="price-cent">,90</span>
+                  </div>
+                </div>
+                <div class="esl-footer-bar">
+                  <div class="esl-barcode" aria-hidden="true"></div>
+                  <span class="esl-model-mark">ESL-42BWRY • 400×300</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="esl-caption">
+            <span class="caption-dot" id="syncDot"></span>
+            <span id="syncText">Sincronizando display E-Paper 1:1...</span>
+          </div>
+        </div>
+
+        <div class="showcase-copy">
+          <h1>Precisão pixel a pixel para etiquetas eletrônicas de gôndola.</h1>
+          <p>Crie, versione e gerencie templates oficiais Hypoink, Zkong e Spectra 6 com renderização fiel ao hardware.</p>
+        </div>
+      </div>
+
+      <div class="showcase-footer">
+        <div class="telemetry-item">
+          <span class="telemetry-label">Modelos ESL</span>
+          <strong class="telemetry-value" id="telModels">—</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAINEL DIREITO: FORMULARIO DE LOGIN -->
+    <main class="auth-panel">
+      <div class="auth-box" id="authBox">
+        <div class="auth-mobile-brand">
+          <img src="/static/logo.png?v=2" alt="GondolPrice" />
+          <span>GondolPrice</span>
+        </div>
+
+        <header class="auth-header reveal-item" style="--delay: 90ms;">
+          <span class="auth-eyebrow">ACESSO ADMINISTRATIVO</span>
+          <h2>Entrar no painel</h2>
+          <p>Informe suas credenciais para gerenciar templates e modelos de etiquetas.</p>
+        </header>
+
+        <form id="loginForm" class="auth-form" autocomplete="on" novalidate>
+          <div class="field-group reveal-item" style="--delay: 160ms;">
+            <label for="username">Usuário</label>
+            <div class="input-wrap">
+              <input
+                id="username"
+                name="username"
+                type="text"
+                placeholder="Digite seu usuário"
+                autocomplete="username"
+                required
+                autofocus
+              />
+            </div>
+          </div>
+
+          <div class="field-group reveal-item" style="--delay: 230ms;">
+            <label for="password">Senha</label>
+            <div class="input-wrap">
+              <input
+                id="password"
+                name="password"
+                type="password"
+                placeholder="Digite sua senha"
+                autocomplete="current-password"
+                required
+              />
+              <button type="button" class="toggle-pwd" id="btnTogglePwd" aria-label="Mostrar ou ocultar senha" title="Mostrar/ocultar senha">
+                <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-options reveal-item" style="--delay: 290ms;">
+            <label class="check-label">
+              <input type="checkbox" id="remember" name="remember" checked />
+              <span>Manter conectado neste computador</span>
+            </label>
+          </div>
+
+          <div class="auth-error" id="authError" role="alert" aria-live="polite"></div>
+
+          <button type="submit" class="btn-submit reveal-item" id="btnSubmit" style="--delay: 350ms;">
+            <span class="btn-label">Acessar Estúdio</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <footer class="auth-footer reveal-item" style="--delay: 420ms;">
+          <span>GondolPrice • Plataforma ESL</span>
+          <span class="sep">•</span>
+          <span>Sessão protegida</span>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/login.js?v=1"></script>
+</body>
+</html>

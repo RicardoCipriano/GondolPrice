@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GondolPrice — Editor E-Paper Studio</title>
+  <link rel="stylesheet" href="/static/styles.css?v=16" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="/static/logo.png?v=2" alt="GondolPrice" class="brand-logo-img" />
+        <div class="brand-text">
+          <span class="brand-title">GondolPrice</span>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" id="modeTabs">
+        <button class="mode-tab active" data-mode="visual">Visual Drag &amp; Drop</button>
+        <button class="mode-tab mode-tab-inactive" data-mode="fundos" disabled title="Reservado para futuras ideias">Fundos &amp; Camadas <span class="badge-inactive">Inativo</span></button>
+        <button class="mode-tab" data-mode="presets">Meus Presets</button>
+        <button class="mode-tab" data-mode="dither">Importar Arte + Dither</button>
+        <button class="mode-tab" data-mode="json">JSON / Código</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-accent" id="btnNewBlank" title="Criar novo template em branco no tamanho do modelo atual">＋ Novo em Branco</button>
+        <button class="btn btn-ghost" id="btnSavedTemplates" title="Abrir templates salvos">📂 Salvos</button>
+        <button class="btn btn-ghost" id="btnSaveTemplate" title="Salvar projeto no banco">💾 Salvar</button>
+        <button class="btn btn-secondary" id="btnExportJson" title="Baixar JSON">JSON</button>
+        <button class="btn btn-secondary" id="btnExportPng" title="Baixar PNG 1:1 para ESL">⬇ PNG 1:1</button>
+        <button class="btn btn-primary" id="btnPreviewModal">👁 Preview E-Paper</button>
+        <button class="btn btn-ghost" id="btnLogout" title="Encerrar sessão administrativa" style="border-color:rgba(255,255,255,0.2);color:#e2e8f0;">Sair</button>
+      </div>
+    </header>
+
+    <!-- TOOLBAR ROW 1 & 2 -->
+    <div class="toolbar">
+      <div class="toolbar-row">
+        <div class="tool-group">
+          <label class="inline-label">Modelo:</label>
+          <select id="modelSelect" class="select-input"></select>
+          <span id="paletaBadges" class="paleta-badges"></span>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="tool-group">
+          <button class="icon-btn" id="btnUndo" title="Desfazer (Ctrl+Z)">↶</button>
+          <button class="icon-btn" id="btnRedo" title="Refazer (Ctrl+Y)">↷</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="tool-group">
+          <button class="icon-btn" id="btnZoomOut" title="Diminuir Zoom">－</button>
+          <select id="zoomSelect" class="select-input compact">
+            <option value="0.5">50%</option>
+            <option value="1">100%</option>
+            <option value="1.5" selected>150%</option>
+            <option value="2">200%</option>
+            <option value="3">300%</option>
+            <option value="4">400%</option>
+          </select>
+          <button class="icon-btn" id="btnZoomIn" title="Aumentar Zoom">＋</button>
+          <button class="icon-btn" id="btnZoomFit" title="Ajustar à tela">⊡</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="tool-group" title="Alinhamento do bloco selecionado">
+          <button class="icon-btn" data-align="left" title="Alinhar à esquerda">⫷</button>
+          <button class="icon-btn" data-align="center-h" title="Centralizar horizontalmente">⫼</button>
+          <button class="icon-btn" data-align="right" title="Alinhar à direita">⫸</button>
+          <button class="icon-btn" data-align="top" title="Alinhar ao topo">⫘</button>
+          <button class="icon-btn" data-align="center-v" title="Centralizar verticalmente">⫗</button>
+          <button class="icon-btn" data-align="bottom" title="Alinhar à base">⫙</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="tool-group">
+          <button class="icon-btn" id="btnLayerTop" title="Trazer para frente de tudo (Topo)">⤒</button>
+          <button class="icon-btn" id="btnLayerUp" title="Avançar 1 camada (por cima)">↑</button>
+          <button class="icon-btn" id="btnLayerDown" title="Recuar 1 camada (por baixo)">↓</button>
+          <button class="icon-btn" id="btnLayerBottom" title="Enviar para trás de tudo (Fundo)">⤓</button>
+          <button class="icon-btn" id="btnRotateCCW" title="Girar -15° (ou Shift: -90°)">↺</button>
+          <button class="icon-btn" id="btnRotateCW" title="Girar +15° (ou Shift: +90°)">↻</button>
+          <button class="icon-btn text-key-btn" id="btnCopy" title="Copiar bloco (Ctrl+C)">Ctrl C</button>
+          <button class="icon-btn text-key-btn" id="btnPaste" title="Colar bloco (Ctrl+V)">Ctrl V</button>
+          <button class="icon-btn" id="btnDuplicate" title="Duplicar bloco (Ctrl+D)">⧉</button>
+          <button class="icon-btn danger" id="btnDelete" title="Excluir bloco (Del)">🗑</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="tool-group">
+          <label class="toggle-chip" title="Exibe o canvas central em alta nitidez durante a edição (a miniatura 1:1 e a exportação continuam em pixel real E-Paper)">
+            <input type="checkbox" id="chkHdEdit" checked />
+            <span>✨ Edição Nítida</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="toolbar-row secondary">
+        <div class="tool-group">
+          <span class="mini-label">Fonte:</span>
+          <select id="tbFont" class="select-input compact"></select>
+          <input type="number" id="tbFontSize" class="num-input tiny" min="6" max="160" value="14" title="Tamanho da fonte" />
+          <button class="icon-btn" id="btnFontDec" title="Diminuir fonte">A-</button>
+          <button class="icon-btn" id="btnFontInc" title="Aumentar fonte">A+</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="tool-group" style="position:relative;">
+          <span class="mini-label">Cor:</span>
+          <div id="tbSwatches" class="swatch-row"></div>
+          <button class="btn-tone-trigger" id="btnTonePopover" title="Paleta estendida GondolTone (cores ditherizadas para e-Ink)"><svg class="ri-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>GondolTone ▾</span></button>
+          <div class="tone-popover" id="tonePopover"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="tool-group">
+          <button class="icon-btn" data-text-align="left" title="Texto à esquerda">≡L</button>
+          <button class="icon-btn" data-text-align="center" title="Texto centralizado">≡C</button>
+          <button class="icon-btn" data-text-align="right" title="Texto à direita">≡R</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="tool-group coords-bar">
+          <span>X:</span><input type="number" id="tbX" class="num-input tiny" />
+          <span>Y:</span><input type="number" id="tbY" class="num-input tiny" />
+          <span>W:</span><input type="number" id="tbW" class="num-input tiny" />
+          <span>H:</span><input type="number" id="tbH" class="num-input tiny" />
+          <span>↻°:</span><input type="number" id="tbRot" class="num-input tiny" min="0" max="359" title="Ângulo de rotação (0° a 359°)" />
+        </div>
+
+        <div class="status-pill" id="renderStatus" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT SIDEBAR -->
+      <aside class="sidebar-left">
+        <div class="panel-section">
+          <div class="panel-header">
+            <span>Common Blocks</span>
+            <span class="hint-tag">Clique ou arraste</span>
+          </div>
+          <div class="blocks-grid" id="commonBlocksGrid"></div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-header">
+            <span>My Favorites</span>
+            <button class="link-btn" id="btnFavSelected" title="Salvar bloco selecionado nos favoritos">＋ Fixar</button>
+          </div>
+          <input type="text" id="favSearch" class="text-input search-input" placeholder="Buscar favoritos..." />
+          <div id="favoritesList" class="favorites-list">
+            <div class="empty-msg">Nenhum favorito ainda. Selecione um bloco e clique em "+ Fixar".</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTER CANVAS -->
+      <section class="canvas-area" id="canvasArea">
+        <!-- Mockup ao vivo na Etiqueta Fisica Real (canto inferior esquerdo, recolhivel) -->
+        <div class="minimap-card" id="minimapCard" title="Visualização ao vivo na etiqueta física real">
+          <div class="minimap-head">
+            <div class="minimap-title"><span id="minimapBrand">Hypoink 3.7"</span> (<span id="minimapDim">416×240</span>)</div>
+            <div style="display:flex;gap:3px;">
+              <button class="minimap-toggle" id="btnExpandMockup" title="Ampliar na janela de Preview">⤢</button>
+              <button class="minimap-toggle" id="btnToggleMinimap" title="Minimizar/Expandir">−</button>
+            </div>
+          </div>
+          <div class="minimap-body" id="minimapBody">
+            <div class="hw-mockup-wrap" id="minimapHwWrap">
+              <img id="minimapImg" class="hw-screen-img" alt="Template na Etiqueta Real" />
+              <img id="minimapHwFrame" class="hw-frame-img" alt="Carcaça Física da Etiqueta" />
+            </div>
+            <div class="minimap-meta" id="minimapMeta">Paleta BWRY • 0ms</div>
+          </div>
+        </div>
+
+        <div class="canvas-scroll" id="canvasScroll">
+          <div class="ruler-corner">px</div>
+          <div class="ruler-top" id="rulerTop"></div>
+          <div class="ruler-left" id="rulerLeft"></div>
+
+          <div class="stage-wrapper" id="stageWrapper">
+            <div class="stage" id="stage">
+              <img id="stageRenderImg" class="stage-render-img" draggable="false" alt="Etiqueta E-Paper" />
+              <div id="overlayLayer" class="overlay-layer"></div>
+              <div id="guidesLayer" class="guides-layer"></div>
+              <div class="stage-resize-handle stage-resize-e" data-stage-resize="e" title="Arraste para expandir a largura (segure Alt para não escalar elementos)"></div>
+              <div class="stage-resize-handle stage-resize-s" data-stage-resize="s" title="Arraste para expandir a altura (segure Alt para não escalar elementos)"></div>
+              <div class="stage-resize-handle stage-resize-se" data-stage-resize="se" title="Arraste para expandir proporcionalmente (segure Alt para não escalar elementos)"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-footer">
+          <span id="footerInfo">Modelo: ESL-42BWRY (400×300 px) • Paleta: BWRY</span>
+          <span id="footerCoords">Nenhum bloco selecionado</span>
+        </div>
+      </section>
+
+      <!-- RIGHT SIDEBAR -->
+      <aside class="sidebar-right">
+        <div class="panel-section props-section">
+          <div class="panel-header">
+            <span id="propsTitle">Properties (Template)</span>
+            <button class="link-btn" id="btnDeselect" style="display:none;">Template ↩</button>
+          </div>
+          <div id="propertiesBody" class="properties-body"></div>
+        </div>
+
+        <div class="panel-section layers-section">
+          <div class="panel-header">
+            <span>Block List</span>
+            <span class="hint-tag" id="layersCount">0 blocos</span>
+          </div>
+          <div id="blockList" class="block-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- MODAL: CHOOSE IMAGE -->
+  <div class="modal-backdrop" id="imageModal">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3>Choose Image — Biblioteca &amp; Dithering E-Paper</h3>
+        <button class="icon-btn" data-close-modal="imageModal">✕</button>
+      </div>
+      <div class="modal-tabs" id="imgModalTabs">
+        <button class="modal-tab active" data-img-tab="library">Image Library</button>
+        <button class="modal-tab" data-img-tab="uploads">Recently Upload</button>
+        <button class="modal-tab" data-img-tab="hypoink">Fundos Hypoink (12)</button>
+        <button class="modal-tab" data-img-tab="upload_new">Local Upload + Dither</button>
+      </div>
+      <div class="modal-body" id="imgModalBody"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal="imageModal">Cancelar</button>
+        <button class="btn btn-primary" id="btnConfirmImage">Confirmar Imagem</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PREVIEW E-PAPER -->
+  <div class="modal-backdrop" id="previewModal">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3>Preview Oficial E-Paper (Renderizado em Python)</h3>
+        <button class="icon-btn" data-close-modal="previewModal">✕</button>
+      </div>
+      <div class="modal-body preview-modal-body">
+        <div class="preview-controls">
+          <label>Escala Ampliação (Inteira sem Moiré):
+            <select id="previewScaleSelect" class="select-input compact">
+              <option value="1">1× (Real)</option>
+              <option value="2" selected>2× (Exato)</option>
+              <option value="3">3× (Exato)</option>
+            </select>
+          </label>
+          <div id="previewStats" class="preview-stats"></div>
+        </div>
+        <div class="preview-grid">
+          <div class="preview-box">
+            <h4>Visualização na Etiqueta Física Real (<span id="previewHwLabel">Hypoink</span>)</h4>
+            <div class="hw-mockup-wrap hw-mockup-lg" id="previewHwWrap">
+              <img id="previewHwScreen" class="hw-screen-img" alt="Template na Etiqueta Real" />
+              <img id="previewHwFrame" class="hw-frame-img" alt="Carcaça Física" />
+            </div>
+          </div>
+          <div class="preview-box">
+            <h4>Tamanho Real (1:1 px exato — sem distorção)</h4>
+            <img id="previewImg1x" alt="1x" />
+          </div>
+          <div class="preview-box">
+            <h4>Inspeção Ampliada (Escala inteira sem Moiré)</h4>
+            <img id="previewImgZoom" alt="Zoom" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal="previewModal">Fechar</button>
+        <button class="btn btn-primary" id="btnDownloadFromPreview">⬇ Baixar PNG 1:1</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FUNDOS / PRESETS / DITHER / JSON -->
+  <div class="modal-backdrop" id="modeModal">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3 id="modeModalTitle">Modo de Criação</h3>
+        <button class="icon-btn" data-close-modal="modeModal">✕</button>
+      </div>
+      <div class="modal-body" id="modeModalBody"></div>
+      <div class="modal-foot" id="modeModalFoot">
+        <button class="btn btn-secondary" data-close-modal="modeModal">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TEMPLATES SALVOS -->
+  <div class="modal-backdrop" id="savedModal">
+    <div class="modal modal-md">
+      <div class="modal-head">
+        <h3>Templates Salvos (templates_studio/)</h3>
+        <button class="icon-btn" data-close-modal="savedModal">✕</button>
+      </div>
+      <div class="modal-body" id="savedModalBody"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal="savedModal">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU DE CONTEXTO (BOTAO DIREITO NO BLOCO) -->
+  <div class="ctx-menu" id="blockCtxMenu">
+    <button data-ctx="top">⤒ Trazer para frente de tudo (Topo)</button>
+    <button data-ctx="up">↑ Avançar uma camada (Por cima)</button>
+    <button data-ctx="down">↓ Recuar uma camada (Por baixo)</button>
+    <button data-ctx="bottom">⤓ Enviar para trás de tudo (Fundo)</button>
+    <div class="ctx-sep"></div>
+    <button data-ctx="copy">📋 Copiar (Ctrl+C)</button>
+    <button data-ctx="paste">📌 Colar (Ctrl+V)</button>
+    <button data-ctx="dup">⧉ Duplicar (Ctrl+D)</button>
+    <button data-ctx="lock">🔒 Bloquear / Desbloquear</button>
+    <div class="ctx-sep"></div>
+    <button class="danger" data-ctx="del">🗑 Excluir elemento</button>
+  </div>
+
+  <script src="/static/app.js?v=17"></script>
+</body>
+</html>
