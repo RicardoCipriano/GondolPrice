@@ -207,7 +207,10 @@ def build_hardware_frame(model: Dict[str, Any]) -> Dict[str, Any]:
             for xx in range(sx0, sx1 + 1):
                 px[xx, yy] = (0, 0, 0, 0)
 
-        im.save(out_path, "PNG")
+        try:
+            im.save(out_path, "PNG")
+        except OSError:
+            pass
 
     sx0, sy0 = pad_shadow + bl, pad_shadow + bt
     return {

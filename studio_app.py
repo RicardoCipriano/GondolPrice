@@ -1,6 +1,7 @@
 """Servidor FastAPI do GondolPrice (Editor Standalone de Templates ESL com SQLite e Auth)."""
 import base64
 import io
+import os
 import re
 import time
 from pathlib import Path
@@ -54,7 +55,8 @@ HYPOINK_BG_DIR = BASE_DIR / "modelos_hypoink_limpos"
 
 ensure_studio_assets()
 init_db()
-STATIC_DIR.mkdir(parents=True, exist_ok=True)
+if not os.environ.get("VERCEL"):
+    STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="GondolPrice", version="2.0.0")
 
@@ -84,6 +86,8 @@ async def auth_and_cache_middleware(request: Request, call_next):
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+if os.environ.get("VERCEL") and UPLOADS_DIR.exists():
+    app.mount("/assets/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 app.mount("/assets", StaticFiles(directory=str(ASSETS_DIR)), name="assets")
 if HYPOINK_BG_DIR.exists():
     app.mount("/hypoink-bg", StaticFiles(directory=str(HYPOINK_BG_DIR)), name="hypoink-bg")

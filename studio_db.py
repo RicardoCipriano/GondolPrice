@@ -3,6 +3,7 @@ import datetime as dt
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -12,7 +13,8 @@ from typing import Any, Dict, List, Optional
 from studio_models import HARDWARE_CATALOG
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "gondolprice.db"
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+DB_PATH = Path("/tmp/gondolprice.db") if IS_VERCEL else (BASE_DIR / "gondolprice.db")
 LEGACY_TEMPLATES_DIR = BASE_DIR / "templates_studio"
 
 SESSION_COOKIE_NAME = "gp_session"

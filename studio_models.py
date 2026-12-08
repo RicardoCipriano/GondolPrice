@@ -61,10 +61,36 @@ FONT_CATALOG: List[Dict[str, str]] = [
 ]
 
 WIN_FONT_DIR = Path(r"C:\Windows\Fonts")
-FONTS_BY_ID: Dict[str, Path] = {
-    f["id"]: (WIN_FONT_DIR / f["file"]) for f in FONT_CATALOG if (WIN_FONT_DIR / f["file"]).exists()
+BUNDLED_FONT_DIR = Path(__file__).resolve().parent / "studio_assets" / "fonts"
+
+_FALLBACK_FONT_MAP: Dict[str, str] = {
+    "arial_black":    "Poppins-Black.ttf",
+    "arial_bold":     "Poppins-Bold.ttf",
+    "arial":          "Poppins-Regular.ttf",
+    "arial_narrow_b": "Anton-Regular.ttf",
+    "impact":         "Anton-Regular.ttf",
+    "segoe_bold":     "Poppins-Bold.ttf",
+    "segoe":          "Poppins-Regular.ttf",
+    "bahnschrift":    "Poppins-Bold.ttf",
+    "calibri_bold":   "Poppins-Bold.ttf",
+    "calibri":        "Poppins-Regular.ttf",
+    "tahoma_bold":    "Poppins-Bold.ttf",
+    "verdana_bold":   "Poppins-Bold.ttf",
+    "georgia_bold":   "Poppins-Bold.ttf",
+    "consolas_bold":  "RobotoMono-Bold.ttf",
+    "comic_bold":     "Poppins-Bold.ttf",
 }
-DEFAULT_FONT_ID = "arial_bold" if "arial_bold" in FONTS_BY_ID else next(iter(FONTS_BY_ID))
+
+FONTS_BY_ID: Dict[str, Path] = {}
+for _f in FONT_CATALOG:
+    _win_p = WIN_FONT_DIR / _f["file"]
+    _bun_p = BUNDLED_FONT_DIR / _FALLBACK_FONT_MAP.get(_f["id"], "Poppins-Bold.ttf")
+    if _win_p.exists():
+        FONTS_BY_ID[_f["id"]] = _win_p
+    elif _bun_p.exists():
+        FONTS_BY_ID[_f["id"]] = _bun_p
+
+DEFAULT_FONT_ID = "arial_bold" if "arial_bold" in FONTS_BY_ID else (next(iter(FONTS_BY_ID)) if FONTS_BY_ID else "arial_bold")
 
 BIND_FIELDS: List[Dict[str, str]] = [
     {"code": "",     "label": "Nenhum (Texto/Valor Fixo)", "example": ""},

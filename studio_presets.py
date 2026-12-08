@@ -1,19 +1,24 @@
 """Biblioteca de assets graficos (starbursts, selos, icones) e presets de templates adaptaveis."""
 import math
+import os
 from pathlib import Path
 from typing import Any, Dict, List
 
 from PIL import Image, ImageDraw
 
 BASE_DIR = Path(__file__).resolve().parent
+IS_VERCEL = bool(os.environ.get("VERCEL"))
 ASSETS_DIR = BASE_DIR / "studio_assets"
 LIB_DIR = ASSETS_DIR / "library"
-UPLOADS_DIR = ASSETS_DIR / "uploads"
+UPLOADS_DIR = Path("/tmp/gp_uploads") if IS_VERCEL else (ASSETS_DIR / "uploads")
 TEMPLATES_DIR = BASE_DIR / "templates_studio"
 
 
 def ensure_studio_assets() -> None:
     """Garante diretorios do estudio e gera graficos iniciais da Image Library."""
+    if IS_VERCEL:
+        UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+        return
     for d in (ASSETS_DIR, LIB_DIR, UPLOADS_DIR, TEMPLATES_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
