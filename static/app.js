@@ -1681,6 +1681,31 @@ async function downloadExportZip(vendor) {
       closeModal("modeModal");
     });
     openModal("modeModal");
+  } else if (vendor === "zkong" && !localStorage.getItem("gp_hide_zkong_tip")) {
+    const title = $("modeModalTitle");
+    const body = $("modeModalBody");
+    const foot = $("modeModalFoot");
+    title.textContent = "Como subir o .zip na plataforma Zkong";
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.55;">
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:10px 12px;">
+          <strong>Arquivo baixado:</strong> <code>${esc(fname)}</code>
+        </div>
+        <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;">
+          <li>No painel da Zkong, acesse <strong>Template Management → store template</strong> (aba <em>Single Item Template</em>).</li>
+          <li>Clique em <strong>Import Template File</strong> → <strong>Select File</strong>, escolha este arquivo <code>.zip</code> e clique em <strong>Confirm</strong>.</li>
+          <li>Para editar na Zkong, clique em <strong>Edit</strong> no template importado, selecione a <strong>Template Category</strong> e o <strong>Template Type</strong> da sua loja e salve para abrir o editor.</li>
+        </ol>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#64748b;margin-top:4px;cursor:pointer;">
+          <input type="checkbox" id="chkHideZkongTip" /> Não mostrar esta dica novamente
+        </label>
+      </div>`;
+    foot.innerHTML = `<button class="btn btn-primary" data-close-modal="modeModal">Entendi</button>`;
+    foot.querySelector("[data-close-modal]").addEventListener("click", () => {
+      if ($("chkHideZkongTip")?.checked) localStorage.setItem("gp_hide_zkong_tip", "1");
+      closeModal("modeModal");
+    });
+    openModal("modeModal");
   }
 }
 

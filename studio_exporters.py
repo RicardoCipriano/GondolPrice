@@ -387,9 +387,22 @@ def _zkong_hardware_str(paleta: str) -> str:
     return {
         "BW": "Blackwhite",
         "BWR": "Blackwhitered",
-        "BWRY": "Blackwhiteredyellow",
-        "6C": "SixColor",
-    }.get(paleta, "Blackwhiteredyellow")
+        "BWRY": "Blackwhitered",
+        "6C": "Blackwhitered",
+    }.get(paleta, "Blackwhitered")
+
+
+def _zkong_norm_wh(w: int, h: int) -> Tuple[int, int, str]:
+    """Mapeia resolucoes Hypoink proximas para as resolucoes oficiais suportadas pela Zkong."""
+    if w == 250 and h == 128:
+        return 250, 122, "2.13"
+    if w == 296 and h == 128:
+        return 296, 128, "2.9"
+    if w == 400 and h == 300:
+        return 400, 300, "4.2"
+    if w == 800 and h == 480:
+        return 800, 480, "7.5"
+    return w, h, "2.13"
 
 
 def _zkong_element_base(layer: int, etype: int, x: int, y: int, w: int, h: int, **extra: Any) -> Dict[str, Any]:
@@ -450,15 +463,27 @@ def _zkong_element_base(layer: int, etype: int, x: int, y: int, w: int, h: int, 
     return base
 
 
+def _zkong_color(color: Optional[str], hw_str: str, fallback: str = "#000000") -> str:
+    c = _safe_hex(color, fallback)
+    if hw_str == "Blackwhite":
+        return "#FFFFFF" if c == "#FFFFFF" else "#000000"
+    # Blackwhitered aceita apenas #000000, #FFFFFF e #FF0000
+    if c in ("#000000", "#FFFFFF", "#FF0000"):
+        return c
+    if c == "#FFFF00":
+        return "#FF0000"
+    return fallback
+
+
 def export_zkong_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
     """Gera pacote ZIP compativel com a plataforma Zkong (<Nome>.templateRefactor)."""
-    w = int(template.get("width") or 250)
-    h = int(template.get("height") or 128)
+    src_w = int(template.get("width") or 250)
+    src_h = int(template.get("height") or 128)
+    w, h, inch_str = _zkong_norm_wh(src_w, src_h)
+    sy_scale = h / max(1, src_h)
     paleta = str(template.get("paleta") or "BWRY")
+    hw_str = _zkong_hardware_str(paleta)
     tname = str(template.get("name") or "GondolPrice Template")
-    model_code = str(template.get("model_code") or "ESL-21BWRY")
-    model_info = MODELS_BY_CODE.get(model_code, {})
-    inch_str = str(model_info.get("inch") or '2.13"').replace('"', "")
 
     elements: List[Dict[str, Any]] = []
     layer_idx = 0
@@ -468,37 +493,39 @@ def export_zkong_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
         elements.append(_zkong_element_base(layer_idx, etype, x, y, bw, bh, **extra))
         layer_idx += 1
 
-    # Fundo caso seja imagem/procedural
-    if template.get("bg_mode") in ("image", "procedural"):
-        bg_only = {**template, "blocks": []}
-        bg_im = render_template(bg_only, None)["image"]
-        buf_bg = io.BytesIO()
-        bg_im.save(buf_bg, format="PNG")
-        b64_bg = "data:image/png;base64," + base64.b64encode(buf_bg.getvalue()).decode("ascii")
-        push_el(4, 0, 0, w, h, content=b64_bg)
-    elif _safe_hex(template.get("bg_color"), "#FFFFFF") != "#FFFFFF":
-        push_el(2, 0, 0, w, h, color=_safe_hex(template.get("bg_color")))
+    bg_zk = _zkong_color(template.get("bg_color"), hw_str, "#FFFFFF")
+    if bg_zk != "#FFFFFF":
+        push_el(2, 0, 0, w, h, color=bg_zk, content="Background")
 
+    used_price_fcs = set()
     for blk in template.get("blocks", []):
         if blk.get("visible", True) is False:
             continue
         btype = blk.get("type", "text")
         bx = int(round(blk.get("x", 0)))
-        by = int(round(blk.get("y", 0)))
+        by = int(round(blk.get("y", 0) * sy_scale))
         bw = max(4, int(round(blk.get("w", 60))))
-        bh = max(4, int(round(blk.get("h", 30))))
+        bh = max(2, int(round(blk.get("h", 30) * sy_scale)))
         rot = int(round(blk.get("rotation", 0) or 0))
-        fg = _safe_hex(blk.get("color"), "#000000")
+        fg = _zkong_color(blk.get("color"), hw_str, "#000000")
         fc = _ZKONG_BIND_MAP.get(str(blk.get("bind") or ""), "")
 
-        if btype == "rect" and not _is_gondoltone(blk.get("color")):
+        if btype == "rect":
             push_el(
                 2, bx, by, bw, bh,
                 color=fg,
-                borderColor=_safe_hex(blk.get("border_color"), "#000000"),
+                content=str(blk.get("name") or "Rectangle"),
+                borderColor=_zkong_color(blk.get("border_color"), hw_str, "#000000"),
                 lineWeight=int(blk.get("border_width") or 0),
                 angle=rot,
             )
+
+        elif btype == "line":
+            orient = blk.get("orientation", "horizontal")
+            sw = max(1, int(blk.get("stroke_width") or 2))
+            lw = bw if orient == "horizontal" else sw
+            lh = sw if orient == "horizontal" else bh
+            push_el(2, bx, by, lw, lh, color=fg, content="Line")
 
         elif btype in ("text", "date", "time"):
             if btype == "date":
@@ -510,54 +537,75 @@ def export_zkong_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
                 txt = str(blk.get("text", "Texto"))
             fid = blk.get("font_family") or "arial_bold"
             align_map = {"left": 0, "center": 1, "right": 2}
+            t_fsz = max(8, int(round((blk.get("font_size") or 14) * sy_scale)))
+            t_bh = min(h - by, max(t_fsz + 3, bh + 2))
+            t_bw = min(w - bx, bw + 4)
             push_el(
-                1, bx, by, bw, bh,
+                1, bx, by, max(8, t_bw), max(10, t_bh),
                 color=fg,
                 content=txt,
                 fieldCode=fc,
-                fontSize=int(blk.get("font_size") or 14),
+                fontSize=t_fsz,
+                minFontSize=max(6, t_fsz - 3),
                 fontType=_FONT_NAME_MAP.get(fid, "Arial"),
                 horizontalAlign=align_map.get(blk.get("text_align", "left"), 0),
                 ifBold=1 if fid in _BOLD_FONTS else 0,
                 ifUnderline=1 if blk.get("underline") else 0,
-                ifStrikeThrough=1 if blk.get("strikethrough") else 0,
+                ifStrikeThrough=1 if blk.get("strikethrough", False) else 0,
                 angle=rot,
             )
 
         elif btype == "number":
             _, inteiro, cents = _format_price_parts(blk)
             fid = blk.get("font_family") or "arial_black"
-            fsz = int(blk.get("font_size") or 42)
+            raw_fsz = max(12, int(round((blk.get("font_size") or 42) * sy_scale)))
             base_fc = fc if fc in ("price", "originalPrice", "memberPrice") else "price"
+            if base_fc in used_price_fcs:
+                base_fc = "originalPrice" if "originalPrice" not in used_price_fcs else "memberPrice"
+            used_price_fcs.add(base_fc)
+
             prefix = str(blk.get("prefix", "R$"))
-            int_w = max(24, int(bw * 0.52))
-            cent_w = max(18, int(bw * 0.26))
-            int_x = bx + (24 if prefix else 0)
+            pref_w = 18 if prefix else 0
+            p_bh = max(20, bh + 4)
+            int_w = max(28, int((bw - pref_w) * 0.62))
+            cent_w = max(20, max(bw - pref_w - int_w, 20))
+            int_x = bx + pref_w
+            # Escala a fonte inteira para caber dentro de int_w x p_bh no motor Zkong sem cortar digitos
+            fit_fsz = min(
+                raw_fsz,
+                max(12, int(p_bh * 0.88)),
+                max(12, int(int_w / max(1.15, len(inteiro) * 0.64))),
+            )
+            cent_fsz = max(9, round(fit_fsz * 0.50))
+
             if prefix:
                 push_el(
-                    1, bx, by + 2, 24, 16,
-                    color=_safe_hex(blk.get("pill_bg"), "#FF0000") if blk.get("pill_prefix", True) else fg,
+                    1, bx, by + 2, pref_w, 14,
+                    color=_zkong_color(blk.get("pill_bg"), hw_str, "#FF0000") if blk.get("pill_prefix", True) else fg,
                     content=prefix,
-                    fontSize=10,
+                    fontSize=9,
+                    minFontSize=7,
                     fontType="Arial",
                     ifBold=1,
                 )
             push_el(
-                1, int_x, by, int_w, bh,
+                1, int_x, by, int_w, p_bh,
                 color=fg,
                 content=inteiro,
                 fieldCode=f"{base_fc}_1",
-                fontSize=fsz,
+                fontSize=fit_fsz,
+                minFontSize=10,
                 fontType=_FONT_NAME_MAP.get(fid, "Arial"),
                 ifBold=1,
                 horizontalAlign=2,
             )
             push_el(
-                1, int_x + int_w + 2, by, cent_w, max(16, bh // 2),
+                1, min(w - cent_w, int_x + int_w + 1), by, cent_w, max(14, p_bh // 2 + 2),
                 color=fg,
                 content=f",{cents}",
                 fieldCode=f"{base_fc}_2",
-                fontSize=max(10, round(fsz * 0.45)),
+                fontSize=cent_fsz,
+                minFontSize=8,
                 fontType=_FONT_NAME_MAP.get(fid, "Arial"),
                 ifBold=1,
                 horizontalAlign=0,
@@ -565,7 +613,7 @@ def export_zkong_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
 
         elif btype == "barcode":
             push_el(
-                6, bx, by, bw, bh,
+                6, bx, by, bw, max(10, bh),
                 color=fg,
                 content=str(blk.get("text") or "7891000100103"),
                 fieldCode=fc or "barCode",
@@ -578,7 +626,7 @@ def export_zkong_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
             push_el(
                 7, bx, by, qsz, qsz,
                 color=fg,
-                fillColor=_safe_hex(blk.get("bg_color"), "#FFFFFF"),
+                fillColor=_zkong_color(blk.get("bg_color"), hw_str, "#FFFFFF"),
                 content=str(blk.get("text") or "https://gondolprice.vercel.app"),
                 fieldCode=fc or "qrCode",
                 barcodeType=0,
@@ -586,8 +634,17 @@ def export_zkong_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
             )
 
         else:
-            b64, ix, iy, iw, ih = _render_single_block_png_b64(blk, paleta, w, h)
-            push_el(4, ix, iy, iw, ih, content=b64)
+            # Fallback como caixa de texto/moldura se houver bloco grafico nao-nativo
+            if blk.get("text"):
+                push_el(
+                    1, bx, by, bw, max(12, bh),
+                    color=fg,
+                    content=str(blk.get("text")),
+                    fontSize=11,
+                    fontType="Arial",
+                    ifBold=1,
+                    horizontalAlign=1,
+                )
 
     # Zkong ordena do layer maior para o menor
     elements.reverse()
