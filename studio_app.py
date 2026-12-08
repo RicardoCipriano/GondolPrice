@@ -351,7 +351,7 @@ def get_library() -> Dict[str, Any]:
 
 
 @app.post("/api/library/upload")
-async def upload_library_image(request: Request, file: UploadFile = File(...)) -> Dict[str, str]:
+async def upload_library_image(request: Request, file: UploadFile = File(...)) -> Dict[str, Any]:
     raw = await file.read()
     if not raw:
         raise HTTPException(status_code=400, detail="Arquivo vazio")
@@ -365,11 +365,25 @@ async def upload_library_image(request: Request, file: UploadFile = File(...)) -
     safe = re.sub(r"[^a-zA-Z0-9_-]+", "_", orig).strip("_") or "img"
     fname = f"{safe}_{int(time.time())}.png"
     out_path = UPLOADS_DIR / fname
-    Image.open(io.BytesIO(raw)).convert("RGBA").save(out_path, "PNG")
+    im_rgba = Image.open(io.BytesIO(raw)).convert("RGBA")
+    if im_rgba.width > 1600 or im_rgba.height > 1200:
+        im_rgba.thumbnail((1600, 1200), Image.Resampling.LANCZOS)
+    im_rgba.save(out_path, "PNG")
+
+    buf = io.BytesIO()
+    im_rgba.save(buf, format="PNG", optimize=True)
+    data_url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
     url = f"/assets/uploads/{fname}"
     uname = (getattr(request.state, "user", None) or {}).get("username", "gondolprice")
     register_asset_db(fname, url, category="upload", username=uname)
-    return {"name": fname, "file": fname, "url": url}
+    return {
+        "name": fname,
+        "file": fname,
+        "url": url,
+        "data_url": data_url,
+        "serverless": bool(os.environ.get("VERCEL")),
+    }
 
 
 @app.post("/api/dither-preview")

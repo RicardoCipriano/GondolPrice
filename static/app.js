@@ -1548,9 +1548,9 @@ function renderImgModalTab(tab) {
       };
       const [dpN, dpF] = await Promise.all([runD("nearest"), runD("floyd_steinberg")]);
 
-      state.selectedLibraryUrl = up.url;
+      state.selectedLibraryUrl = (up.serverless && up.data_url) ? up.data_url : up.url;
       state.selectedUploadDither = "floyd_steinberg";
-      $("cmpOrig").src = up.url;
+      $("cmpOrig").src = up.data_url || up.url;
       $("cmpNearest").src = dpN.dithered;
       $("cmpFloyd").src = dpF.dithered;
       $("imgUploadStatus").textContent = `Salva como ${up.file} (${dpF.width}×${dpF.height} em ${dpF.paleta}) — clique na opção preferida`;
@@ -1720,7 +1720,7 @@ async function openModeModal(mode) {
       if (!f) return alert("Selecione uma arte PNG/JPG.");
       const fdUp = new FormData(); fdUp.append("file", f);
       const up = await fetch("/api/library/upload", { method: "POST", body: fdUp }).then((r) => r.json());
-      uploadedUrl = up.url;
+      uploadedUrl = (up.serverless && up.data_url) ? up.data_url : (up.url || up.data_url);
 
       const fdD = new FormData();
       fdD.append("file", f);

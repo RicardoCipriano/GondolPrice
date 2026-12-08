@@ -308,6 +308,8 @@ def _load_image_source(src: str) -> Optional[Image.Image]:
         BASE_DIR / "modelos_hypoink_limpos" / src,
         BASE_DIR / src.lstrip("/"),
     ]
+    if src.startswith("/assets/uploads/"):
+        candidates.insert(0, UPLOADS_DIR / src[len("/assets/uploads/"):])
     if src.startswith("/assets/"):
         candidates.insert(0, ASSETS_DIR / src[len("/assets/"):])
     if src.startswith("/hypoink-bg/"):
