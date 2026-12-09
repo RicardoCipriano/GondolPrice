@@ -127,22 +127,41 @@ body.is-ready .showcase-top {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 34px;
+  gap: 24px;
   margin: auto 0;
-  padding: 20px 0;
+  padding: 10px 0;
+  width: 100%;
 }
 
-/* Realistic ESL Physical Hardware Unit */
+/* Realistic ESL Physical Hardware Unit & WebGL Loom Carousel */
 .esl-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   width: 100%;
   max-width: 440px;
   opacity: 0;
   transform: translateY(18px) scale(0.985);
   transition: opacity 680ms ease 100ms, transform 720ms cubic-bezier(0.22, 1, 0.36, 1) 100ms;
+}
+
+.esl-stage.esl-loom-stage {
+  max-width: none;
+}
+
+.esl-loom-bleed {
+  position: relative;
+  width: calc(100% + 96px);
+  margin: 0 -48px;
+  height: 332px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.esl-loom-bleed:active {
+  cursor: grabbing;
 }
 
 body.is-ready .esl-stage {
