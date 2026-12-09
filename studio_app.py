@@ -29,6 +29,7 @@ from studio_db import (
     list_label_models,
     list_templates_db,
     register_asset_db,
+    register_user,
     save_template_db,
     upsert_label_model,
 )
@@ -63,6 +64,7 @@ app = FastAPI(title="GondolPrice", version="2.0.0")
 
 PUBLIC_API_PATHS = {
     "/api/auth/login",
+    "/api/auth/register",
     "/api/auth/logout",
     "/api/auth/me",
     "/api/system/status",
@@ -100,6 +102,13 @@ class LoginRequest(BaseModel):
     username: str
     password: str
     remember: bool = False
+
+
+class RegisterRequest(BaseModel):
+    display_name: str
+    username: str
+    password: str
+    remember: bool = True
 
 
 class RenderRequest(BaseModel):
@@ -154,6 +163,27 @@ def api_login(req: LoginRequest) -> JSONResponse:
     user = authenticate_user(req.username, req.password)
     if not user:
         raise HTTPException(status_code=401, detail="Usuário ou senha inválidos.")
+    token = create_session(user["id"], remember=req.remember, user=user)
+    resp = JSONResponse({"ok": True, "user": user})
+    max_age = 60 * 60 * 24 * 30 if req.remember else 60 * 60 * 12
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=bool(os.environ.get("VERCEL")),
+        max_age=max_age,
+        path="/",
+    )
+    return resp
+
+
+@app.post("/api/auth/register")
+def api_register(req: RegisterRequest) -> JSONResponse:
+    try:
+        user = register_user(req.username, req.password, req.display_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     token = create_session(user["id"], remember=req.remember, user=user)
     resp = JSONResponse({"ok": True, "user": user})
     max_age = 60 * 60 * 24 * 30 if req.remember else 60 * 60 * 12

@@ -679,6 +679,10 @@ body.is-ready .reveal-item {
   cursor: pointer;
 }
 
+.field-group.is-hidden {
+  display: none;
+}
+
 .auth-error {
   display: none;
   padding: 10px 12px;
@@ -694,48 +698,151 @@ body.is-ready .reveal-item {
   display: block;
 }
 
-.btn-submit {
-  height: 46px;
+/* ==================== INTEGRA: BOTAO COM COLCHETES (CTA PRIMARIO) ==================== */
+.ih-frame {
+  position: relative;
+  display: block;
   width: 100%;
-  border: none;
-  border-radius: 7px;
-  background: var(--ink);
-  color: #f8f7f3;
+  margin-top: 6px;
+}
+
+.ih-c {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: #b7b2a6;
+  border-style: solid;
+  border-width: 0;
+  pointer-events: none;
+  z-index: 2;
+  transition: border-color 280ms ease, transform 340ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.ih-c-tl { top: -5px; left: -5px; border-top-width: 1.5px; border-left-width: 1.5px; }
+.ih-c-tr { top: -5px; right: -5px; border-top-width: 1.5px; border-right-width: 1.5px; }
+.ih-c-bl { bottom: -5px; left: -5px; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+.ih-c-br { bottom: -5px; right: -5px; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+
+.ih-frame-hover:hover > .ih-c {
+  border-color: var(--ink);
+}
+
+.ih-frame-hover:hover > .ih-c-tl { transform: translate(-3px, -3px); }
+.ih-frame-hover:hover > .ih-c-tr { transform: translate(3px, -3px); }
+.ih-frame-hover:hover > .ih-c-bl { transform: translate(-3px, 3px); }
+.ih-frame-hover:hover > .ih-c-br { transform: translate(3px, 3px); }
+
+.ih-btn {
+  position: relative;
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 3px;
   font-family: var(--font-sans);
   font-size: 14.5px;
   font-weight: 600;
+  line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  transition: background 160ms ease, transform 100ms ease;
-  margin-top: 2px;
+  gap: 9px;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    box-shadow 250ms ease,
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.btn-submit:hover:not(:disabled) {
-  background: #272b33;
+.ih-btn-dark {
+  background: var(--ink);
+  color: #f8f7f3;
+  box-shadow:
+    0 0 0 3px var(--paper-bg),
+    0 0 0 4px #cbc6b9,
+    0 8px 18px -8px rgba(0, 0, 0, 0.45);
 }
 
-.btn-submit:active:not(:disabled) {
-  transform: translateY(1px);
+.ih-btn-dark:hover:not(:disabled) {
+  background: #22262e;
+  box-shadow:
+    0 0 0 3px var(--paper-bg),
+    0 0 0 4px var(--ink),
+    0 12px 24px -10px rgba(0, 0, 0, 0.58);
+  transform: translateY(-1px);
 }
 
-.btn-submit:disabled {
-  opacity: 0.72;
+.ih-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.ih-btn:disabled {
+  opacity: 0.68;
   cursor: wait;
 }
 
-.btn-submit.is-success {
+.ih-btn.is-success {
   background: var(--ok-green);
+  box-shadow:
+    0 0 0 3px var(--paper-bg),
+    0 0 0 4px var(--ok-green),
+    0 8px 18px -8px rgba(21, 128, 61, 0.45);
 }
 
-.btn-arrow {
-  transition: transform 180ms ease;
+.ih-btn .ih-arr {
+  transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.btn-submit:hover:not(:disabled) .btn-arrow {
-  transform: translateX(3px);
+.ih-btn:hover:not(:disabled) .ih-arr {
+  transform: translateX(3.5px);
+}
+
+/* ==================== INTEGRA: BOTAO COM TEXTO ROLANTE (CRIAR CONTA) ==================== */
+.btr-secondary {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  width: 100%;
+  height: 44px;
+  margin-top: 4px;
+  padding: 0 20px;
+  border-radius: 5px;
+  border: 1.5px solid #cfcabe;
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background-color 280ms ease, color 280ms ease, border-color 280ms ease;
+}
+
+.btr-secondary > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  transition: transform 340ms cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+.btr-secondary > .btr-hover-text {
+  position: absolute;
+  inset: 0;
+  transform: translateY(100%);
+}
+
+.btr-secondary:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #f8f7f3;
+}
+
+.btr-secondary:hover > .btr-primary-text {
+  transform: translateY(-100%);
+}
+
+.btr-secondary:hover > .btr-hover-text {
+  transform: translateY(0);
 }
 
 .auth-footer {

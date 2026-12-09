@@ -188,6 +188,43 @@ def init_db() -> None:
 
 # ---------------- AUTH & SESSIONS ----------------
 
+def register_user(username: str, password: str, display_name: str) -> Dict[str, Any]:
+    uname = (username or "").strip().lower()
+    dname = (display_name or "").strip()
+    pwd = password or ""
+
+    if len(dname) < 2:
+        raise ValueError("Informe seu nome (mínimo 2 caracteres).")
+    if len(uname) < 3 or not re.match(r"^[a-z0-9._@-]{3,64}$", uname):
+        raise ValueError("O usuário deve ter entre 3 e 64 caracteres (letras, números, ponto, @, - ou _).")
+    if len(pwd) < 6:
+        raise ValueError("A senha deve ter pelo menos 6 caracteres.")
+
+    now = _now_iso()
+    with get_conn() as conn:
+        exists = conn.execute(
+            "SELECT id FROM users WHERE lower(username) = ?", (uname,)
+        ).fetchone()
+        if exists:
+            raise ValueError("Este usuário já está em uso. Escolha outro ou faça login.")
+
+        cur = conn.execute(
+            """
+            INSERT INTO users (username, password_hash, display_name, role, active, created_at, last_login_at)
+            VALUES (?, ?, ?, 'operator', 1, ?, ?)
+            """,
+            (uname, hash_password(pwd), dname, now, now),
+        )
+        uid = int(cur.lastrowid)
+
+    return {
+        "id": uid,
+        "username": uname,
+        "display_name": dname,
+        "role": "operator",
+    }
+
+
 def authenticate_user(username: str, password: str) -> Optional[Dict[str, Any]]:
     uname = (username or "").strip().lower()
     if not uname or not password:

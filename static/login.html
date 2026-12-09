@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GondolPrice — Acesso ao Estúdio</title>
-  <link rel="stylesheet" href="/static/login.css?v=3" />
+  <link rel="stylesheet" href="/static/login.css?v=4" />
 </head>
 <body class="is-booting">
   <div class="login-layout">
-    <!-- PAINEL ESQUERDO: HARDWARE E-PAPER REALISTA + FUNDO MALHA DE PONTOS -->
+    <!-- PAINEL ESQUERDO: HARDWARE E-PAPER REALISTA + FUNDO MALHA DE PONTOS + TEAR WEBGL -->
     <section class="showcase-panel" id="showcasePanel" aria-label="Demonstração GondolPrice">
       <canvas id="dotMeshCanvas" class="dot-mesh-canvas" aria-hidden="true"></canvas>
       <div class="dot-mesh-vignette" aria-hidden="true"></div>
@@ -18,7 +18,6 @@
           <img src="/static/logo.png?v=2" alt="GondolPrice" class="showcase-logo" />
           <span class="showcase-wordmark">GondolPrice</span>
         </div>
-        <div class="showcase-tag">ESL STUDIO • v2.0</div>
       </div>
 
       <div class="showcase-center">
@@ -45,7 +44,7 @@
       </div>
     </section>
 
-    <!-- PAINEL DIREITO: FORMULARIO DE LOGIN -->
+    <!-- PAINEL DIREITO: LOGIN E CRIACAO DE CONTA -->
     <main class="auth-panel">
       <div class="auth-box" id="authBox">
         <div class="auth-mobile-brand">
@@ -54,14 +53,28 @@
         </div>
 
         <header class="auth-header reveal-item" style="--delay: 90ms;">
-          <span class="auth-eyebrow">ACESSO ADMINISTRATIVO</span>
-          <h2>Entrar no painel</h2>
-          <p>Informe suas credenciais para gerenciar templates e modelos de etiquetas.</p>
+          <span class="auth-eyebrow" id="authEyebrow">ACESSO À PLATAFORMA</span>
+          <h2 id="authTitle">Entrar no painel</h2>
+          <p id="authSubtitle">Informe suas credenciais para gerenciar templates e modelos de etiquetas.</p>
         </header>
 
         <form id="loginForm" class="auth-form" autocomplete="on" novalidate>
+          <!-- Campo exclusivo do modo Criar Conta -->
+          <div class="field-group is-hidden" id="registerNameGroup">
+            <label for="displayName">Nome completo</label>
+            <div class="input-wrap">
+              <input
+                id="displayName"
+                name="display_name"
+                type="text"
+                placeholder="Ex.: Maria Oliveira"
+                autocomplete="name"
+              />
+            </div>
+          </div>
+
           <div class="field-group reveal-item" style="--delay: 160ms;">
-            <label for="username">Usuário</label>
+            <label for="username" id="lblUsername">Usuário</label>
             <div class="input-wrap">
               <input
                 id="username"
@@ -95,6 +108,20 @@
             </div>
           </div>
 
+          <!-- Confirmacao de senha exclusiva do modo Criar Conta -->
+          <div class="field-group is-hidden" id="registerConfirmGroup">
+            <label for="passwordConfirm">Confirmar senha</label>
+            <div class="input-wrap">
+              <input
+                id="passwordConfirm"
+                name="password_confirm"
+                type="password"
+                placeholder="Repita a senha (mín. 6 caracteres)"
+                autocomplete="new-password"
+              />
+            </div>
+          </div>
+
           <div class="form-options reveal-item" style="--delay: 290ms;">
             <label class="check-label">
               <input type="checkbox" id="remember" name="remember" checked />
@@ -104,13 +131,28 @@
 
           <div class="auth-error" id="authError" role="alert" aria-live="polite"></div>
 
-          <button type="submit" class="btn-submit reveal-item" id="btnSubmit" style="--delay: 350ms;">
-            <span class="btn-label">Acessar Estúdio</span>
-            <span class="btn-arrow" aria-hidden="true">→</span>
+          <!-- CTA Primario Editorial: Botao com Colchetes (Integra) -->
+          <div class="ih-frame ih-frame-hover reveal-item" style="--delay: 350ms;">
+            <span class="ih-c ih-c-tl" aria-hidden="true"></span>
+            <span class="ih-c ih-c-tr" aria-hidden="true"></span>
+            <span class="ih-c ih-c-bl" aria-hidden="true"></span>
+            <span class="ih-c ih-c-br" aria-hidden="true"></span>
+            <button type="submit" class="ih-btn ih-btn-dark" id="btnSubmit">
+              <span class="btn-label">Acessar Estúdio</span>
+              <svg class="ih-arr" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Acao Secundaria Limpa: Botao com Texto Rolante (Integra) -->
+          <button type="button" class="btr-secondary reveal-item" id="btnToggleMode" style="--delay: 390ms;">
+            <span class="btr-primary-text" id="togglePrimaryText">Criar nova conta de usuário</span>
+            <span class="btr-hover-text" id="toggleHoverText" aria-hidden="true">Cadastrar acesso agora →</span>
           </button>
         </form>
 
-        <footer class="auth-footer reveal-item" style="--delay: 420ms;">
+        <footer class="auth-footer reveal-item" style="--delay: 440ms;">
           <span>GondolPrice • Plataforma ESL</span>
           <span class="sep">•</span>
           <span>Sessão protegida</span>
@@ -121,6 +163,6 @@
 
   <script src="/static/three.min.js?v=1"></script>
   <script src="/static/login_loom.js?v=1"></script>
-  <script src="/static/login.js?v=3"></script>
+  <script src="/static/login.js?v=4"></script>
 </body>
 </html>

@@ -1,19 +1,28 @@
-/* GondolPrice — Login Controller & E-Ink Boot Sequence */
+/* GondolPrice — Login & Register Controller + Dot Mesh Background */
 (function () {
   const form = document.getElementById("loginForm");
   const authBox = document.getElementById("authBox");
+  const authEyebrow = document.getElementById("authEyebrow");
+  const authTitle = document.getElementById("authTitle");
+  const authSubtitle = document.getElementById("authSubtitle");
+
+  const registerNameGroup = document.getElementById("registerNameGroup");
+  const registerConfirmGroup = document.getElementById("registerConfirmGroup");
+  const displayNameEl = document.getElementById("displayName");
   const usernameEl = document.getElementById("username");
   const passwordEl = document.getElementById("password");
+  const passwordConfirmEl = document.getElementById("passwordConfirm");
   const rememberEl = document.getElementById("remember");
   const errorEl = document.getElementById("authError");
+
   const btnSubmit = document.getElementById("btnSubmit");
   const btnLabel = btnSubmit.querySelector(".btn-label");
   const btnTogglePwd = document.getElementById("btnTogglePwd");
+  const btnToggleMode = document.getElementById("btnToggleMode");
+  const togglePrimaryText = document.getElementById("togglePrimaryText");
+  const toggleHoverText = document.getElementById("toggleHoverText");
 
-  const eslScreen = document.getElementById("eslScreen");
-  const eslLed = document.getElementById("eslLed");
-  const syncDot = document.getElementById("syncDot");
-  const syncText = document.getElementById("syncText");
+  let authMode = "login"; // "login" | "register"
 
   // 1. Fundo Interativo Malha de Pontos (ondulacao + repulsao radial no hover)
   (function initDotMesh() {
@@ -114,28 +123,13 @@
     rafId = requestAnimationFrame(draw);
   })();
 
-  // 2. Sequencia de inicializacao (revelacao + refresh E-Ink realista)
+  // 2. Revelacao inicial
   requestAnimationFrame(() => {
     document.body.classList.remove("is-booting");
     document.body.classList.add("is-ready");
   });
 
-  if (eslScreen && eslLed) {
-    setTimeout(() => {
-      eslLed.classList.add("is-syncing");
-      eslScreen.classList.add("is-refreshing");
-    }, 320);
-
-    setTimeout(() => {
-      eslScreen.classList.add("is-settled");
-      eslLed.classList.remove("is-syncing");
-      eslLed.classList.add("is-online");
-      if (syncDot) syncDot.classList.add("is-online");
-      if (syncText) syncText.textContent = "Display E-Paper pronto • Paleta BWRY / Spectra 6";
-    }, 980);
-  }
-
-  // 2. Telemetria de modelos cadastrados
+  // 3. Telemetria de modelos cadastrados
   fetch("/api/system/status")
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
@@ -145,10 +139,11 @@
     })
     .catch(() => {});
 
-  // 3. Mostrar / ocultar senha
+  // 4. Mostrar / ocultar senha
   btnTogglePwd.addEventListener("click", () => {
     const isPwd = passwordEl.type === "password";
     passwordEl.type = isPwd ? "text" : "password";
+    if (passwordConfirmEl) passwordConfirmEl.type = isPwd ? "text" : "password";
     passwordEl.focus();
   });
 
@@ -165,16 +160,112 @@
     errorEl.classList.remove("is-visible");
   }
 
-  usernameEl.addEventListener("input", clearError);
-  passwordEl.addEventListener("input", clearError);
+  // 5. Alternancia entre Login e Criar Conta
+  function setMode(mode) {
+    authMode = mode;
+    clearError();
+    if (mode === "register") {
+      authEyebrow.textContent = "NOVO CADASTRO";
+      authTitle.textContent = "Criar conta de acesso";
+      authSubtitle.textContent = "Cadastre seu usuário para criar e gerenciar templates no GondolPrice.";
+      registerNameGroup.classList.remove("is-hidden");
+      registerConfirmGroup.classList.remove("is-hidden");
+      usernameEl.placeholder = "Escolha um usuário ou e-mail";
+      passwordEl.placeholder = "Crie uma senha (mín. 6 caracteres)";
+      passwordEl.autocomplete = "new-password";
+      btnLabel.textContent = "Criar Conta e Entrar";
+      togglePrimaryText.textContent = "Já possui uma conta? Fazer login";
+      toggleHoverText.textContent = "← Voltar para tela de entrada";
+      displayNameEl.focus();
+    } else {
+      authEyebrow.textContent = "ACESSO À PLATAFORMA";
+      authTitle.textContent = "Entrar no painel";
+      authSubtitle.textContent = "Informe suas credenciais para gerenciar templates e modelos de etiquetas.";
+      registerNameGroup.classList.add("is-hidden");
+      registerConfirmGroup.classList.add("is-hidden");
+      usernameEl.placeholder = "Digite seu usuário";
+      passwordEl.placeholder = "Digite sua senha";
+      passwordEl.autocomplete = "current-password";
+      btnLabel.textContent = "Acessar Estúdio";
+      togglePrimaryText.textContent = "Criar nova conta de usuário";
+      toggleHoverText.textContent = "Cadastrar acesso agora →";
+      usernameEl.focus();
+    }
+  }
 
-  // 4. Submit de login
+  btnToggleMode.addEventListener("click", () => {
+    setMode(authMode === "login" ? "register" : "login");
+  });
+
+  [displayNameEl, usernameEl, passwordEl, passwordConfirmEl].forEach((el) => {
+    if (el) el.addEventListener("input", clearError);
+  });
+
+  // 6. Submit (Login ou Registro)
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearError();
 
     const username = usernameEl.value.trim();
     const password = passwordEl.value;
+
+    if (authMode === "register") {
+      const displayName = displayNameEl.value.trim();
+      const confirmPwd = passwordConfirmEl.value;
+      if (displayName.length < 2) {
+        showError("Informe seu nome completo.");
+        displayNameEl.focus();
+        return;
+      }
+      if (username.length < 3) {
+        showError("Escolha um usuário com pelo menos 3 caracteres.");
+        usernameEl.focus();
+        return;
+      }
+      if (password.length < 6) {
+        showError("A senha precisa ter pelo menos 6 caracteres.");
+        passwordEl.focus();
+        return;
+      }
+      if (password !== confirmPwd) {
+        showError("A confirmação de senha não confere.");
+        passwordConfirmEl.focus();
+        return;
+      }
+
+      btnSubmit.disabled = true;
+      btnLabel.textContent = "Criando sua conta...";
+      try {
+        const resp = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            display_name: displayName,
+            username,
+            password,
+            remember: !!rememberEl.checked,
+          }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          showError(data.detail || "Não foi possível criar a conta.");
+          btnSubmit.disabled = false;
+          btnLabel.textContent = "Criar Conta e Entrar";
+          return;
+        }
+        btnSubmit.classList.add("is-success");
+        btnLabel.textContent = "Conta criada • Abrindo estúdio...";
+        document.body.classList.add("is-leaving");
+        setTimeout(() => { window.location.href = "/"; }, 300);
+      } catch (_) {
+        showError("Não foi possível conectar ao servidor GondolPrice.");
+        btnSubmit.disabled = false;
+        btnLabel.textContent = "Criar Conta e Entrar";
+      }
+      return;
+    }
+
+    // Modo Login
     if (!username || !password) {
       showError("Preencha usuário e senha para continuar.");
       return;
@@ -205,10 +296,8 @@
       btnSubmit.classList.add("is-success");
       btnLabel.textContent = "Autenticado • Abrindo estúdio...";
       document.body.classList.add("is-leaving");
-      setTimeout(() => {
-        window.location.href = "/";
-      }, 280);
-    } catch (err) {
+      setTimeout(() => { window.location.href = "/"; }, 280);
+    } catch (_) {
       showError("Não foi possível conectar ao servidor GondolPrice.");
       btnSubmit.disabled = false;
       btnLabel.textContent = "Acessar Estúdio";
