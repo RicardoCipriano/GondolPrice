@@ -609,15 +609,27 @@ def delete_label_model(code: str) -> bool:
 
 # ---------------- TEMPLATES ----------------
 
-def list_templates_db() -> List[Dict[str, Any]]:
+def list_templates_db(username: Optional[str] = None, is_admin: bool = False) -> List[Dict[str, Any]]:
+    uname = (username or "").strip().lower()
     with get_conn() as conn:
-        rows = conn.execute(
-            """
-            SELECT id, slug, name, model_code, width, height, paleta, blocks_count, created_by, created_at, updated_at
-            FROM templates
-            ORDER BY updated_at DESC
-            """
-        ).fetchall()
+        if is_admin or not uname:
+            rows = conn.execute(
+                """
+                SELECT id, slug, name, model_code, width, height, paleta, blocks_count, created_by, created_at, updated_at
+                FROM templates
+                ORDER BY updated_at DESC
+                """
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT id, slug, name, model_code, width, height, paleta, blocks_count, created_by, created_at, updated_at
+                FROM templates
+                WHERE lower(created_by) = ?
+                ORDER BY updated_at DESC
+                """,
+                (uname,),
+            ).fetchall()
     return [
         {
             "id": r["id"],
@@ -636,16 +648,29 @@ def list_templates_db() -> List[Dict[str, Any]]:
     ]
 
 
-def get_template_db(slug: str) -> Optional[Dict[str, Any]]:
+def get_template_db(slug: str, username: Optional[str] = None, is_admin: bool = False) -> Optional[Dict[str, Any]]:
     safe = Path(slug).name
+    uname = (username or "").strip().lower()
     with get_conn() as conn:
-        row = conn.execute("SELECT template_json FROM templates WHERE slug = ?", (safe,)).fetchone()
+        if is_admin or not uname:
+            row = conn.execute("SELECT template_json FROM templates WHERE slug = ?", (safe,)).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT template_json FROM templates WHERE slug = ? AND lower(created_by) = ?",
+                (safe, uname),
+            ).fetchone()
     if not row:
         return None
     return json.loads(row["template_json"])
 
 
-def save_template_db(template: Dict[str, Any], filename: Optional[str] = None, username: str = "gondolprice") -> str:
+def save_template_db(
+    template: Dict[str, Any],
+    filename: Optional[str] = None,
+    username: str = "gondolprice",
+    is_admin: bool = False,
+) -> str:
+    uname = (username or "gondolprice").strip().lower()
     name = str(template.get("name") or "template")
     if filename:
         slug = Path(filename).name
@@ -664,6 +689,13 @@ def save_template_db(template: Dict[str, Any], filename: Optional[str] = None, u
     raw_json = json.dumps(template, ensure_ascii=False)
 
     with get_conn() as conn:
+        # Evita colisao de slug entre usuarios diferentes (ex.: usuario comum salvando com mesmo nome de outro)
+        existing = conn.execute("SELECT created_by FROM templates WHERE slug = ?", (slug,)).fetchone()
+        if existing and not is_admin and str(existing["created_by"] or "").strip().lower() != uname:
+            user_tag = re.sub(r"[^a-z0-9]+", "", uname)[:12] or "user"
+            stem = slug[:-5] if slug.endswith(".json") else slug
+            slug = f"{stem}__{user_tag}.json"
+
         conn.execute(
             """
             INSERT INTO templates (slug, name, model_code, width, height, paleta, blocks_count, template_json, created_by, created_at, updated_at)
@@ -678,15 +710,23 @@ def save_template_db(template: Dict[str, Any], filename: Optional[str] = None, u
                 template_json = excluded.template_json,
                 updated_at = excluded.updated_at
             """,
-            (slug, name, model_code, width, height, paleta, blocks_count, raw_json, username, now, now),
+            (slug, name, model_code, width, height, paleta, blocks_count, raw_json, uname, now, now),
         )
     return slug
 
 
-def delete_template_db(slug: str) -> None:
+def delete_template_db(slug: str, username: Optional[str] = None, is_admin: bool = False) -> bool:
     safe = Path(slug).name
+    uname = (username or "").strip().lower()
     with get_conn() as conn:
-        conn.execute("DELETE FROM templates WHERE slug = ?", (safe,))
+        if is_admin or not uname:
+            cur = conn.execute("DELETE FROM templates WHERE slug = ?", (safe,))
+        else:
+            cur = conn.execute(
+                "DELETE FROM templates WHERE slug = ? AND lower(created_by) = ?",
+                (safe, uname),
+            )
+        return cur.rowcount > 0
 
 
 # ---------------- ASSETS ----------------

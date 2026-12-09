@@ -253,6 +253,10 @@
           btnLabel.textContent = "Criar Conta e Entrar";
           return;
         }
+        try {
+          localStorage.removeItem("gp_active_template");
+          localStorage.removeItem("gp_active_owner");
+        } catch (_) {}
         btnSubmit.classList.add("is-success");
         btnLabel.textContent = "Conta criada • Abrindo estúdio...";
         document.body.classList.add("is-leaving");
@@ -293,6 +297,10 @@
         return;
       }
 
+      try {
+        localStorage.removeItem("gp_active_template");
+        localStorage.removeItem("gp_active_owner");
+      } catch (_) {}
       btnSubmit.classList.add("is-success");
       btnLabel.textContent = "Autenticado • Abrindo estúdio...";
       document.body.classList.add("is-leaving");

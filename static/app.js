@@ -154,24 +154,37 @@ function redo() {
 
 /* ---------- INIT ---------- */
 async function init() {
-  const resp = await fetch("/api/catalog");
-  state.catalog = await resp.json();
+  const [catResp, meResp] = await Promise.all([
+    fetch("/api/catalog"),
+    fetch("/api/auth/me").catch(() => null),
+  ]);
+  state.catalog = await catResp.json();
+  if (meResp && meResp.ok) {
+    const meData = await meResp.json().catch(() => ({}));
+    state.currentUser = meData.user || null;
+  }
 
   populateSelectors();
   renderCommonBlocks();
   renderFavorites();
   bindEvents();
 
-  // Restaura automaticamente o ultimo template aberto/editado ao dar F5
+  // Restaura o rascunho atual somente se pertencer ao mesmo usuario logado (ao dar F5);
+  // ao fazer login/cadastro, o login.js limpa gp_active_template para abrir sempre em branco.
+  const currentUsername = (state.currentUser && state.currentUser.username) ? state.currentUser.username : "";
   let restored = null;
   try {
+    const savedOwner = localStorage.getItem("gp_active_owner") || "";
     const savedDraft = localStorage.getItem("gp_active_template");
-    if (savedDraft) {
+    if (savedDraft && savedOwner === currentUsername) {
       const parsed = JSON.parse(savedDraft);
       if (parsed && parsed.width && parsed.height && Array.isArray(parsed.blocks)) {
         restored = parsed;
       }
+    } else if (savedDraft && savedOwner !== currentUsername) {
+      localStorage.removeItem("gp_active_template");
     }
+    localStorage.setItem("gp_active_owner", currentUsername);
   } catch (_) {}
 
   if (restored) {
@@ -1742,7 +1755,7 @@ async function openModeModal(mode) {
           ${data.templates.map((t) => `
             <div class="layer-item" style="padding:10px;">
               <span class="l-type">${t.paleta || "BWRY"}</span>
-              <span class="l-name"><strong>${esc(t.name)}</strong> — ${t.model_code || ""} (${t.width}×${t.height} px • ${t.blocks_count} blocos)</span>
+              <span class="l-name"><strong>${esc(t.name)}</strong> — ${t.model_code || ""} (${t.width}×${t.height} px • ${t.blocks_count} blocos${state.currentUser?.role === "admin" && t.created_by ? ` • por ${esc(t.created_by)}` : ""})</span>
               <button class="btn btn-primary" data-load-preset-file="${t.filename}">Carregar</button>
               <button class="icon-btn danger" data-del-preset-file="${t.filename}" title="Excluir preset">🗑</button>
             </div>`).join("")}
@@ -2129,7 +2142,7 @@ function bindEvents() {
         ${data.templates.map((t) => `
           <div class="layer-item" style="padding:8px;">
             <span class="l-type">${t.paleta}</span>
-            <span class="l-name">${esc(t.name)} (${t.width}×${t.height}) — ${t.blocks_count} blocos</span>
+            <span class="l-name">${esc(t.name)} (${t.width}×${t.height}) — ${t.blocks_count} blocos${state.currentUser?.role === "admin" && t.created_by ? ` • por ${esc(t.created_by)}` : ""}</span>
             <button class="btn btn-primary" data-load-tpl="${t.filename}">Abrir</button>
             <button class="icon-btn danger" data-del-tpl="${t.filename}">🗑</button>
           </div>`).join("")}
@@ -2362,6 +2375,10 @@ function esc(s) {
 const btnLogoutEl = $("btnLogout");
 if (btnLogoutEl) {
   btnLogoutEl.addEventListener("click", async () => {
+    try {
+      localStorage.removeItem("gp_active_template");
+      localStorage.removeItem("gp_active_owner");
+    } catch (_) {}
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } catch (_) {}

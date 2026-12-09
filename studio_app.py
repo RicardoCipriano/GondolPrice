@@ -460,16 +460,25 @@ async def dither_preview(
     return {"dithered": b64, "width": rgba.width, "height": rgba.height, "paleta": paleta, "method": method}
 
 
-# ---------------- TEMPLATES (SQLITE) ----------------
+# ---------------- TEMPLATES (SQLITE / NEON) ----------------
+
+def _user_ctx(request: Request) -> tuple[str, bool]:
+    u = getattr(request.state, "user", None) or {}
+    uname = str(u.get("username") or "").strip().lower()
+    is_admin = (u.get("role") == "admin" or uname == "gondolprice")
+    return uname, is_admin
+
 
 @app.get("/api/templates")
-def list_templates() -> Dict[str, Any]:
-    return {"templates": list_templates_db()}
+def list_templates(request: Request) -> Dict[str, Any]:
+    uname, is_admin = _user_ctx(request)
+    return {"templates": list_templates_db(username=uname, is_admin=is_admin)}
 
 
 @app.get("/api/templates/{filename}")
-def load_template(filename: str) -> JSONResponse:
-    data = get_template_db(filename)
+def load_template(request: Request, filename: str) -> JSONResponse:
+    uname, is_admin = _user_ctx(request)
+    data = get_template_db(filename, username=uname, is_admin=is_admin)
     if data is None:
         raise HTTPException(status_code=404, detail="Template nao encontrado")
     return JSONResponse(data)
@@ -477,15 +486,16 @@ def load_template(filename: str) -> JSONResponse:
 
 @app.post("/api/templates")
 def save_template(request: Request, req: SaveTemplateRequest) -> Dict[str, str]:
-    uname = (getattr(request.state, "user", None) or {}).get("username", "gondolprice")
-    slug = save_template_db(req.template, filename=req.filename, username=uname)
+    uname, is_admin = _user_ctx(request)
+    slug = save_template_db(req.template, filename=req.filename, username=uname or "gondolprice", is_admin=is_admin)
     return {"filename": slug, "status": "saved"}
 
 
 @app.delete("/api/templates/{filename}")
-def delete_template(filename: str) -> Dict[str, str]:
-    delete_template_db(filename)
-    return {"status": "deleted"}
+def delete_template(request: Request, filename: str) -> Dict[str, Any]:
+    uname, is_admin = _user_ctx(request)
+    deleted = delete_template_db(filename, username=uname, is_admin=is_admin)
+    return {"status": "deleted", "deleted": deleted}
 
 
 if __name__ == "__main__":
