@@ -15,7 +15,106 @@
   const syncDot = document.getElementById("syncDot");
   const syncText = document.getElementById("syncText");
 
-  // 1. Sequencia de inicializacao (revelacao + refresh E-Ink realista)
+  // 1. Fundo Interativo Malha de Pontos (ondulacao + repulsao radial no hover)
+  (function initDotMesh() {
+    const canvas = document.getElementById("dotMeshCanvas");
+    const container = document.getElementById("showcasePanel");
+    if (!canvas || !container) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const gap = 22;
+    const color = "255,255,255";
+    const radius = 140;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pointer = { x: -9999, y: -9999 };
+    let width = 0;
+    let height = 0;
+    let rafId = 0;
+    let isVisible = true;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function draw(timeMs) {
+      ctx.clearRect(0, 0, width, height);
+      const t = timeMs / 1000;
+
+      for (let y = gap / 2; y < height; y += gap) {
+        for (let x = gap / 2; x < width; x += gap) {
+          const wave = Math.sin(0.012 * x + 0.9 * t) * Math.cos(0.014 * y - 0.7 * t);
+          let px = x;
+          let py = y + 4 * wave;
+
+          const dx = px - pointer.x;
+          const dy = py - pointer.y;
+          const dist = Math.hypot(dx, dy);
+          let boost = 0;
+
+          if (dist < radius) {
+            const force = Math.pow(1 - dist / radius, 2);
+            px += (dx / (dist || 1)) * force * 18;
+            py += (dy / (dist || 1)) * force * 18;
+            boost = force;
+          }
+
+          const alpha = 0.16 + (wave + 1) * 0.1 + 0.6 * boost;
+          ctx.fillStyle = `rgba(${color},${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 1.1 + 1.6 * boost, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+      }
+
+      if (!prefersReducedMotion && isVisible) {
+        rafId = requestAnimationFrame(draw);
+      }
+    }
+
+    container.addEventListener("pointermove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = e.clientX - rect.left;
+      pointer.y = e.clientY - rect.top;
+      if (prefersReducedMotion) draw(0);
+    });
+
+    container.addEventListener("pointerleave", () => {
+      pointer.x = -9999;
+      pointer.y = -9999;
+      if (prefersReducedMotion) draw(0);
+    });
+
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(() => {
+        resize();
+        if (prefersReducedMotion) draw(0);
+      });
+      ro.observe(canvas);
+    } else {
+      window.addEventListener("resize", resize);
+    }
+
+    if (typeof IntersectionObserver !== "undefined") {
+      const io = new IntersectionObserver((entries) => {
+        isVisible = entries[0].isIntersecting;
+        cancelAnimationFrame(rafId);
+        if (isVisible) rafId = requestAnimationFrame(draw);
+      });
+      io.observe(canvas);
+    }
+
+    resize();
+    rafId = requestAnimationFrame(draw);
+  })();
+
+  // 2. Sequencia de inicializacao (revelacao + refresh E-Ink realista)
   requestAnimationFrame(() => {
     document.body.classList.remove("is-booting");
     document.body.classList.add("is-ready");

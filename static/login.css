@@ -43,11 +43,7 @@ body.is-leaving {
 /* ==================== LEFT SHOWCASE PANEL ==================== */
 .showcase-panel {
   position: relative;
-  background-color: var(--carbon-bg);
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 36px 36px;
+  background-color: #090a0d;
   color: #f3f2ee;
   padding: 36px 48px;
   display: flex;
@@ -55,6 +51,30 @@ body.is-leaving {
   justify-content: space-between;
   overflow: hidden;
   border-right: 1px solid #23272e;
+}
+
+.dot-mesh-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dot-mesh-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(48% 44% at 50% 48%, rgba(9, 10, 13, 0.72), transparent);
+}
+
+.showcase-top,
+.showcase-center,
+.showcase-footer {
+  position: relative;
+  z-index: 2;
 }
 
 .showcase-top {
