@@ -30,12 +30,151 @@ def _now_iso() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat()
 
 
-def get_conn() -> sqlite3.Connection:
+# ---------------- MOTOR DE BANCO (SQLite local / Postgres Neon na nuvem) ----------------
+
+def _pg_url() -> str:
+    for key in (
+        "DATABASE_URL_UNPOOLED",
+        "POSTGRES_URL_NON_POOLING",
+        "DATABASE_URL",
+        "POSTGRES_URL",
+    ):
+        val = (os.environ.get(key) or "").strip()
+        if val.startswith(("postgres://", "postgresql://")):
+            return val
+    return ""
+
+
+PG_URL = _pg_url()
+PG_SCHEMA = "gondolprice"  # schema isolado: nao conflita com tabelas de outros apps no mesmo banco
+DB_ENGINE = "postgres" if PG_URL else "sqlite"
+DB_ERROR = ""
+
+
+class _PgRow(dict):
+    """Linha compativel com sqlite3.Row: acesso por nome ou por indice."""
+
+    def __init__(self, cols: List[str], values: List[Any]):
+        super().__init__(zip(cols, values))
+        self._values = list(values)
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return super().__getitem__(key)
+
+
+class _PgCursor:
+    def __init__(self, cur):
+        self._cur = cur
+
+    @property
+    def rowcount(self) -> int:
+        return self._cur.rowcount
+
+    def _cols(self) -> List[str]:
+        return [d[0] for d in (self._cur.description or [])]
+
+    def fetchone(self):
+        if self._cur.description is None:
+            return None
+        row = self._cur.fetchone()
+        return _PgRow(self._cols(), row) if row is not None else None
+
+    def fetchall(self):
+        if self._cur.description is None:
+            return []
+        cols = self._cols()
+        return [_PgRow(cols, r) for r in self._cur.fetchall()]
+
+
+def _to_pg_sql(sql: str) -> str:
+    s = sql
+    s = s.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+    s = s.replace("code TEXT PRIMARY KEY,", "code TEXT PRIMARY KEY,\n                seq SERIAL,")
+    s = s.replace("rowid ASC", "seq ASC")
+    if re.search(r"INSERT\s+OR\s+IGNORE\s+INTO", s, re.I):
+        s = re.sub(r"INSERT\s+OR\s+IGNORE\s+INTO", "INSERT INTO", s, flags=re.I).rstrip().rstrip(";")
+        s += " ON CONFLICT DO NOTHING"
+    return s.replace("?", "%s")
+
+
+class _PgConn:
+    """Adaptador minimo que imita a API de sqlite3.Connection usada neste modulo."""
+
+    def __init__(self, url: str):
+        import ssl
+        from urllib.parse import parse_qs, unquote, urlparse
+
+        import pg8000.dbapi
+
+        u = urlparse(url)
+        params = parse_qs(u.query)
+        sslmode = (params.get("sslmode") or ["require"])[0]
+        ctx = None
+        if sslmode != "disable":
+            ctx = ssl.create_default_context()
+        self._conn = pg8000.dbapi.connect(
+            user=unquote(u.username or ""),
+            password=unquote(u.password or ""),
+            host=u.hostname,
+            port=u.port or 5432,
+            database=(u.path or "/").lstrip("/") or "postgres",
+            ssl_context=ctx,
+            timeout=20,
+        )
+        cur = self._conn.cursor()
+        cur.execute(f"CREATE SCHEMA IF NOT EXISTS {PG_SCHEMA}")
+        cur.execute(f"SET search_path TO {PG_SCHEMA}")
+
+    def execute(self, sql: str, params: tuple = ()) -> _PgCursor:
+        cur = self._conn.cursor()
+        cur.execute(_to_pg_sql(sql), tuple(params))
+        return _PgCursor(cur)
+
+    def executescript(self, script: str) -> None:
+        cur = self._conn.cursor()
+        for stmt in script.split(";"):
+            if stmt.strip():
+                cur.execute(_to_pg_sql(stmt))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            if exc_type is None:
+                self._conn.commit()
+            else:
+                self._conn.rollback()
+        finally:
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+        return False
+
+
+def _sqlite_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(str(DB_PATH), timeout=15.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA foreign_keys=ON;")
     return conn
+
+
+def get_conn():
+    if DB_ENGINE == "postgres":
+        return _PgConn(PG_URL)
+    return _sqlite_conn()
+
+
+def get_db_engine_label() -> str:
+    if DB_ENGINE == "postgres":
+        return "PostgreSQL (Neon)"
+    if DB_ERROR:
+        return f"SQLite (fallback: {DB_ERROR[:120]})"
+    return "SQLite WAL"
 
 
 def hash_password(password: str) -> str:
@@ -56,6 +195,20 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 
 def init_db() -> None:
+    """Inicializa o banco; se o Postgres falhar, cai para SQLite para o sistema nao sair do ar."""
+    global DB_ENGINE, DB_ERROR
+    try:
+        _init_db_impl()
+    except Exception as exc:
+        if DB_ENGINE != "postgres":
+            raise
+        DB_ERROR = f"{type(exc).__name__}: {exc}"
+        print(f"[GondolPrice] Falha ao conectar no Postgres, usando SQLite: {DB_ERROR}")
+        DB_ENGINE = "sqlite"
+        _init_db_impl()
+
+
+def _init_db_impl() -> None:
     """Cria tabelas, semeia usuario admin, catalogo de etiquetas e migra templates legados."""
     with get_conn() as conn:
         conn.executescript(
@@ -135,8 +288,11 @@ def init_db() -> None:
                 ("gondolprice", hash_password("gondoladmin"), "Administrador GondolPrice", now),
             )
 
-        # 2. Semeia modelos de etiquetas do catalogo padrao
+        # 2. Semeia modelos de etiquetas do catalogo padrao (pula se ja estiverem todos no banco)
+        seeded_codes = {r["code"] for r in conn.execute("SELECT code FROM label_models").fetchall()}
         for m in HARDWARE_CATALOG:
+            if m["code"] in seeded_codes:
+                continue
             extra = {k: v for k, v in m.items() if k not in ("code", "label", "family", "width", "height", "paleta")}
             conn.execute(
                 """
@@ -159,7 +315,10 @@ def init_db() -> None:
 
         # 3. Migra templates JSON legados de templates_studio/ para o SQLite (sem sobrescrever)
         if LEGACY_TEMPLATES_DIR.exists():
+            existing_slugs = {r["slug"] for r in conn.execute("SELECT slug FROM templates").fetchall()}
             for p in sorted(LEGACY_TEMPLATES_DIR.glob("*.json")):
+                if p.name in existing_slugs:
+                    continue
                 try:
                     data = json.loads(p.read_text(encoding="utf-8"))
                     slug = p.name
@@ -208,14 +367,15 @@ def register_user(username: str, password: str, display_name: str) -> Dict[str, 
         if exists:
             raise ValueError("Este usuário já está em uso. Escolha outro ou faça login.")
 
-        cur = conn.execute(
+        conn.execute(
             """
             INSERT INTO users (username, password_hash, display_name, role, active, created_at, last_login_at)
             VALUES (?, ?, ?, 'operator', 1, ?, ?)
             """,
             (uname, hash_password(pwd), dname, now, now),
         )
-        uid = int(cur.lastrowid)
+        new_row = conn.execute("SELECT id FROM users WHERE username = ?", (uname,)).fetchone()
+        uid = int(new_row["id"])
 
     return {
         "id": uid,
@@ -507,8 +667,13 @@ def register_asset_db(filename: str, url: str, category: str = "upload", usernam
     with get_conn() as conn:
         conn.execute(
             """
-            INSERT OR REPLACE INTO assets (filename, category, url, uploaded_by, created_at)
+            INSERT INTO assets (filename, category, url, uploaded_by, created_at)
             VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(filename) DO UPDATE SET
+                category = excluded.category,
+                url = excluded.url,
+                uploaded_by = excluded.uploaded_by,
+                created_at = excluded.created_at
             """,
             (filename, category, url, username, _now_iso()),
         )

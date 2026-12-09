@@ -22,6 +22,7 @@ from studio_db import (
     delete_session,
     delete_template_db,
     get_db_stats,
+    get_db_engine_label,
     get_label_model,
     get_session_user,
     get_template_db,
@@ -221,7 +222,8 @@ def api_system_status() -> Dict[str, Any]:
     stats = get_db_stats()
     return {
         "brand": "GondolPrice",
-        "engine": "SQLite WAL",
+        "engine": get_db_engine_label(),
+        "users_count": stats["users"],
         "models_count": stats["models"],
         "templates_count": stats["templates"],
     }
