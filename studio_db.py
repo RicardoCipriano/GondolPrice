@@ -130,15 +130,23 @@ class _PgConn:
             info = exc.args[0] if exc.args and isinstance(exc.args[0], dict) else {}
             if info.get("C") != "3D000":  # 3D000 = banco inexistente
                 raise
-            # Banco do endereco nao existe (ex.: store Neon antigo): cria-o a partir do banco 'postgres'
+            # Banco do endereco nao existe (ex.: store Neon antigo): procura um banco do usuario ou cria um
             admin = pg8000.dbapi.connect(database="postgres", **ctx_kwargs)
             try:
                 admin.autocommit = True
-                safe_db = re.sub(r"[^A-Za-z0-9_]", "", dbname) or "gondolprice"
-                try:
-                    admin.cursor().execute(f'CREATE DATABASE "{safe_db}"')
-                except Exception:
-                    safe_db = "postgres"
+                cur = admin.cursor()
+                cur.execute(
+                    "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres' "
+                    "AND has_database_privilege(datname, 'CREATE') ORDER BY datname"
+                )
+                found = [r[0] for r in cur.fetchall()]
+                safe_db = found[0] if found else ""
+                if not safe_db:
+                    safe_db = re.sub(r"[^A-Za-z0-9_]", "", dbname) or "gondolprice"
+                    try:
+                        cur.execute(f'CREATE DATABASE "{safe_db}"')
+                    except Exception as cexc:
+                        raise RuntimeError(f"Nenhum banco disponivel e CREATE DATABASE falhou: {cexc}")
             finally:
                 admin.close()
             _PG_DB_OVERRIDE["name"] = safe_db
@@ -193,7 +201,7 @@ def get_db_engine_label() -> str:
     if DB_ENGINE == "postgres":
         return "PostgreSQL (Neon)"
     if DB_ERROR:
-        return f"SQLite (fallback: {DB_ERROR[:120]})"
+        return f"SQLite (fallback: {DB_ERROR[:400]})"
     return "SQLite WAL"
 
 
