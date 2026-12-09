@@ -49,6 +49,7 @@ PG_URL = _pg_url()
 PG_SCHEMA = "gondolprice"  # schema isolado: nao conflita com tabelas de outros apps no mesmo banco
 DB_ENGINE = "postgres" if PG_URL else "sqlite"
 DB_ERROR = ""
+_PG_DB_OVERRIDE: Dict[str, str] = {}
 
 
 class _PgRow(dict):
@@ -114,15 +115,34 @@ class _PgConn:
         ctx = None
         if sslmode != "disable":
             ctx = ssl.create_default_context()
-        self._conn = pg8000.dbapi.connect(
+        ctx_kwargs = dict(
             user=unquote(u.username or ""),
             password=unquote(u.password or ""),
             host=u.hostname,
             port=u.port or 5432,
-            database=(u.path or "/").lstrip("/") or "postgres",
             ssl_context=ctx,
             timeout=20,
         )
+        dbname = _PG_DB_OVERRIDE.get("name") or (u.path or "/").lstrip("/") or "postgres"
+        try:
+            self._conn = pg8000.dbapi.connect(database=dbname, **ctx_kwargs)
+        except Exception as exc:
+            info = exc.args[0] if exc.args and isinstance(exc.args[0], dict) else {}
+            if info.get("C") != "3D000":  # 3D000 = banco inexistente
+                raise
+            # Banco do endereco nao existe (ex.: store Neon antigo): cria-o a partir do banco 'postgres'
+            admin = pg8000.dbapi.connect(database="postgres", **ctx_kwargs)
+            try:
+                admin.autocommit = True
+                safe_db = re.sub(r"[^A-Za-z0-9_]", "", dbname) or "gondolprice"
+                try:
+                    admin.cursor().execute(f'CREATE DATABASE "{safe_db}"')
+                except Exception:
+                    safe_db = "postgres"
+            finally:
+                admin.close()
+            _PG_DB_OVERRIDE["name"] = safe_db
+            self._conn = pg8000.dbapi.connect(database=safe_db, **ctx_kwargs)
         cur = self._conn.cursor()
         cur.execute(f"CREATE SCHEMA IF NOT EXISTS {PG_SCHEMA}")
         cur.execute(f"SET search_path TO {PG_SCHEMA}")
