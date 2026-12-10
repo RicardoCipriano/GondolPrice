@@ -90,6 +90,18 @@ void main() {
       ],
     },
     {
+      code: "ESL-133-6C",
+      brand: "Cartaz 13.3\" • Oferta Clássica BR",
+      chassis: "white_large",
+      hwW: 600,
+      hwH: 390,
+      style: "cartaz_seta_amarelo",
+      states: [
+        { header: "OFERTA", title: "CAFÉ TORRADO E MOÍDO 500G", intPart: "19", centPart: ",99", unit: "UND" },
+        { header: "DESCONTÃO", title: "ARROZ BRANCO TIPO 1 5KG", intPart: "21", centPart: ",50", unit: "PCT" },
+      ],
+    },
+    {
       code: "ZKC29V",
       brand: "Zkong Valley 2.9\" • 296×128 • BWR",
       chassis: "zkong_dark",
@@ -135,6 +147,30 @@ void main() {
       states: [
         { badge: "FREEZER -18°C", title: "PICANHA MATURADA KG", sub: "CORTE ESPECIAL A VÁCUO", intPart: "76", centPart: ",90" },
         { badge: "FIM DE SEMANA", title: "PICANHA MATURADA KG", sub: "OFERTA CHURRASCO", intPart: "69", centPart: ",90" },
+      ],
+    },
+    {
+      code: "ESL-75BWR",
+      brand: "Cartaz 7.5\" • Super Oferta Explosão",
+      chassis: "white_large",
+      hwW: 580,
+      hwH: 365,
+      style: "cartaz_explosao_vermelho",
+      states: [
+        { header: "SUPER OFERTA", title: "AZEITE EXTRA VIRGEM 500ML", intPart: "34", centPart: ",90" },
+        { header: "SÓ HOJE", title: "AZEITE EXTRA VIRGEM 500ML", intPart: "29", centPart: ",90" },
+      ],
+    },
+    {
+      code: "ESL-58BWRY",
+      brand: "Cartaz 5.8\" • Black Friday Pincelado",
+      chassis: "white_tablet",
+      hwW: 565,
+      hwH: 360,
+      style: "cartaz_black_friday",
+      states: [
+        { header: "BLACK FRIDAY", title: "WHISKY ESCOCÊS 12 ANOS 1L", intPart: "89", centPart: ",90", footer: "LIMITE 3 UNIDADES POR CLIENTE" },
+        { header: "ESQUENTA BLACK", title: "WHISKY ESCOCÊS 12 ANOS 1L", intPart: "79", centPart: ",90", footer: "OFERTA VÁLIDA ENQUANTO DURAR O ESTOQUE" },
       ],
     },
     {
@@ -436,7 +472,7 @@ void main() {
       ctx.font = "900 24px 'Segoe UI', Arial, sans-serif";
       ctx.fillText(st.centPart, sx + sw - 130 + iw, sy + 105);
 
-    } else {
+    } else if (model.style === "padaria_compact") {
       // Padaria compacta 2.13" BWRY
       ctx.fillStyle = "#EAB308";
       ctx.fillRect(sx, sy, sw, 36);
@@ -474,6 +510,138 @@ void main() {
       const iw = ctx.measureText(st.intPart).width;
       ctx.font = "900 24px 'Segoe UI', Arial, sans-serif";
       ctx.fillText(st.centPart, sx + sw - 124 + iw, sy + 106);
+    } else if (model.style === "cartaz_seta_amarelo") {
+      // Cartaz Oferta Classica: fundo amarelo + borda dupla vermelha + topo seta vermelha
+      ctx.fillStyle = "#FACC15";
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = "#DC2626";
+      ctx.lineWidth = 4;
+      roundRect(ctx, sx + 8, sy + 8, sw - 16, sh - 16, 10);
+      ctx.stroke();
+
+      // Seta vermelha OFERTA
+      ctx.fillStyle = "#DC2626";
+      ctx.beginPath();
+      ctx.moveTo(sx + 36, sy + 8);
+      ctx.lineTo(sx + sw - 36, sy + 8);
+      ctx.lineTo(sx + sw - 36, sy + 68);
+      ctx.lineTo(sx + sw / 2, sy + 102);
+      ctx.lineTo(sx + 36, sy + 68);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 40px Impact, 'Arial Black', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(st.header, sx + sw / 2, sy + 60);
+
+      ctx.fillStyle = "#111317";
+      ctx.font = "900 22px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(st.title, sx + sw / 2, sy + 138);
+
+      // Preco vermelho inclinado com sombra preta
+      ctx.save();
+      ctx.translate(sx + sw / 2 - 14, sy + 236);
+      ctx.transform(1, 0, -0.16, 1, 0, 0);
+      ctx.font = "900 84px Impact, 'Arial Black', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#111317";
+      ctx.fillText(st.intPart, 4, 4);
+      ctx.fillStyle = "#DC2626";
+      ctx.fillText(st.intPart, 0, 0);
+      const iw = ctx.measureText(st.intPart).width;
+      ctx.font = "900 40px Impact, 'Arial Black', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#111317";
+      ctx.fillText(st.centPart, iw / 2 + 6, -34);
+      ctx.fillStyle = "#DC2626";
+      ctx.fillText(st.centPart, iw / 2 + 3, -37);
+      ctx.restore();
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#111317";
+      ctx.font = "900 18px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(st.unit, sx + sw - 26, sy + 244);
+      ctx.textAlign = "left";
+      drawBarcode(ctx, sx + sw / 2 - 90, sy + sh - 34, 180, 20, "#111317");
+    } else if (model.style === "cartaz_explosao_vermelho") {
+      // Super Oferta Explosao: fundo vermelho + estrela branca central
+      ctx.fillStyle = "#DC2626";
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 34px Impact, 'Arial Black', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(st.header, sx + sw / 2, sy + 44);
+      ctx.fillStyle = "#111317";
+      ctx.fillRect(sx + 80, sy + 54, sw - 160, 4);
+
+      // Estrela 20 pontas branca com borda preta
+      const cx = sx + sw / 2;
+      const cy = sy + 148;
+      ctx.beginPath();
+      const spikes = 20;
+      for (let i = 0; i < spikes * 2; i++) {
+        const ang = (i * Math.PI) / spikes;
+        const rx = i % 2 === 0 ? 190 : 148;
+        const ry = i % 2 === 0 ? 84 : 62;
+        const px = cx + Math.cos(ang) * rx;
+        const py = cy + Math.sin(ang) * ry;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#111317";
+      ctx.stroke();
+
+      ctx.fillStyle = "#111317";
+      ctx.font = "900 68px Impact, 'Arial Black', sans-serif";
+      ctx.fillText("R$ " + st.intPart + st.centPart, cx, cy + 24);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "800 17px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(st.title, cx, sy + sh - 22);
+      ctx.textAlign = "left";
+    } else if (model.style === "cartaz_black_friday") {
+      // Black Friday Pincelado: topo preto rasgado + corpo amarelo
+      ctx.fillStyle = "#FACC15";
+      ctx.fillRect(sx, sy, sw, sh);
+
+      ctx.fillStyle = "#111317";
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + sw, sy);
+      for (let i = 30; i >= 0; i--) {
+        const px = sx + (sw * i) / 30;
+        const py = sy + 88 - Math.abs(Math.sin(i * 1.85) * 14 + Math.cos(i * 4.1) * 8);
+        ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(sx + 74, sy + 12, sw - 148, 48);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 32px Impact, 'Arial Black', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(st.header, sx + sw / 2, sy + 48);
+
+      ctx.fillStyle = "#111317";
+      ctx.font = "900 20px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(st.title, sx + sw / 2, sy + 128);
+
+      ctx.font = "900 76px Impact, 'Arial Black', sans-serif";
+      ctx.fillText("R$ " + st.intPart + st.centPart, sx + sw / 2, sy + 218);
+
+      ctx.fillStyle = "#111317";
+      ctx.fillRect(sx, sy + sh - 34, sw, 34);
+      ctx.fillStyle = "#FACC15";
+      ctx.font = "800 13px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(st.footer, sx + sw / 2, sy + sh - 12);
+      ctx.textAlign = "left";
     }
   }
 

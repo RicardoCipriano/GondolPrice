@@ -99,10 +99,10 @@ body.is-ready .showcase-top {
 }
 
 .showcase-logo {
-  width: 34px;
-  height: 34px;
+  height: 36px;
+  width: auto;
+  max-width: 170px;
   object-fit: contain;
-  border-radius: 6px;
 }
 
 .showcase-wordmark {
@@ -532,11 +532,15 @@ body.is-ready .showcase-footer {
   align-items: center;
   gap: 10px;
   margin-bottom: 24px;
+  background: #0f172a;
+  padding: 7px 12px;
+  border-radius: 9px;
+  width: fit-content;
 }
 
 .auth-mobile-brand img {
-  width: 30px;
-  height: 30px;
+  height: 26px;
+  width: auto;
   object-fit: contain;
 }
 
