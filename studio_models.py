@@ -28,7 +28,6 @@ HARDWARE_CATALOG: List[Dict[str, Any]] = [
     {"code": "ESL-58BWRY",   "name": 'ESL-58BWRY (5.8" 4 Cores)',       "provider": "HYPOINK", "inch": '5.8"',  "width": 648, "height": 480, "paleta": "BWRY", "colors": 4, "featured": False},
     {"code": "ESL-75BWRY",   "name": 'ESL-75BWRY (7.5" 4 Cores)',       "provider": "HYPOINK", "inch": '7.5"',  "width": 800, "height": 480, "paleta": "BWRY", "colors": 4, "featured": False},
     {"code": "ESL-102BWRY",  "name": 'ESL-102BWRY (10.2" 4 Cores)',     "provider": "HYPOINK", "inch": '10.2"', "width": 960, "height": 640, "paleta": "BWRY", "colors": 4, "featured": False},
-    {"code": "ESL-133R",     "name": 'ESL-133R (13.3" 3 Cores BWR)',    "provider": "HYPOINK", "inch": '13.3"', "width": 1600, "height": 1200, "paleta": "BWR", "colors": 3, "featured": False},
     {"code": "ZKC21V-NE4",   "name": 'ZKC21V-NE4 (2.13" Zkong 4 Cores)', "provider": "ZKONG",   "inch": '2.13"', "width": 250, "height": 122, "paleta": "BWRY", "colors": 4, "featured": False},
     {"code": "ZKC29V",       "name": 'ZKC29V (2.9" Zkong 3 Cores)',     "provider": "ZKONG",   "inch": '2.9"',  "width": 296, "height": 128, "paleta": "BWR",  "colors": 3, "featured": False},
     {"code": "ZKC42V",       "name": 'ZKC42V (4.2" Zkong 3 Cores)',     "provider": "ZKONG",   "inch": '4.2"',  "width": 400, "height": 300, "paleta": "BWR",  "colors": 3, "featured": False},
@@ -37,7 +36,6 @@ HARDWARE_CATALOG: List[Dict[str, Any]] = [
     # Modelos 6 Cores (Spectra 6 — Full Color: Preto, Branco, Vermelho, Amarelo, Azul, Verde)
     {"code": "ESL-40-6C",    "name": 'ESL-40-6C (4.0" Spectra 6 — 6 Cores)',   "provider": "SPECTRA6", "inch": '4.0"',  "width": 400,  "height": 600,  "paleta": "6C", "colors": 6, "featured": False},
     {"code": "ESL-73-6C",    "name": 'ESL-73-6C (7.3" Spectra 6 — 6 Cores)',   "provider": "SPECTRA6", "inch": '7.3"',  "width": 800,  "height": 480,  "paleta": "6C", "colors": 6, "featured": False},
-    {"code": "ESL-133-6C",   "name": 'ESL-133-6C (13.3" Spectra 6 — 6 Cores)', "provider": "SPECTRA6", "inch": '13.3"', "width": 1600, "height": 1200, "paleta": "6C", "colors": 6, "featured": False},
 ]
 
 MODELS_BY_CODE: Dict[str, Dict[str, Any]] = {m["code"]: m for m in HARDWARE_CATALOG}
