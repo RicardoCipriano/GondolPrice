@@ -307,23 +307,6 @@ CARTAZISTA_CATALOG: List[Dict[str, Any]] = [
         ],
     },
     {
-        "id": "cartaz_hf_feira_verde",
-        "kind": "template",
-        "title": "Hortifrúti: Dia de Feira",
-        "subtitle": "Listrado verde + título Dia de Feira + corpo amarelo",
-        "tag": "Cartaz",
-        "badge_color": "#00AA00",
-        "min_hint": "4.2\"+ (6C)",
-        "bg_mode": "image",
-        "bg_image": "/assets/cartaz_hf_feira_verde.png",
-        "bg_color": "#FFFF00",
-        "blocks": [
-            {"type": "text", "name": "Produto Feira", "x": 30, "y": 92, "w": 340, "h": 46, "text": "BANANA NANICA KG", "bind": "#pn", "font_family": "oferta_do_dia", "font_size": 34, "color": "#000000", "text_align": "center", "multiline": True, "z": 5},
-            {"type": "number", "name": "Preço Feira", "x": 46, "y": 144, "w": 276, "h": 98, "bind": "#pp", "font_family": "oferta_do_dia", "font_size": 84, "color": "#FF0000", "show_rs": True, "style_mode": "rs_solid", "cartaz_italic": True, "z": 6},
-            {"type": "text", "name": "Unidade KG", "x": 318, "y": 212, "w": 56, "h": 28, "text": "KG", "bind": "#pu", "font_family": "arial_black", "font_size": 18, "color": "#000000", "text_align": "center", "z": 7},
-        ],
-    },
-    {
         "id": "cartaz_hf_estrela_verde",
         "kind": "template",
         "title": "Hortifrúti: Estrela Verde",
@@ -354,23 +337,6 @@ CARTAZISTA_CATALOG: List[Dict[str, Any]] = [
         "blocks": [
             {"type": "text", "name": "Produto Frutas", "x": 68, "y": 126, "w": 264, "h": 38, "text": "MELÃO AMARELO KG", "bind": "#pn", "font_family": "arial_black", "font_size": 17, "color": "#000000", "text_align": "center", "multiline": True, "z": 5},
             {"type": "number", "name": "Preço Frutas", "x": 76, "y": 164, "w": 248, "h": 82, "bind": "#pp", "font_family": "impact", "font_size": 68, "color": "#FF0000", "show_rs": True, "style_mode": "rs_solid", "cartaz_italic": True, "cartaz_shadow": True, "cartaz_shadow_color": "#000000", "z": 6},
-        ],
-    },
-    {
-        "id": "cartaz_hf_topo_frutas",
-        "kind": "template",
-        "title": "Hortifrúti: Topo Frutas",
-        "subtitle": "Topo verde HORTIFRUTI com frutas + corpo amarelo",
-        "tag": "Cartaz",
-        "badge_color": "#00AA00",
-        "min_hint": "4.2\"+ (6C)",
-        "bg_mode": "image",
-        "bg_image": "/assets/cartaz_hf_topo_frutas.png",
-        "bg_color": "#FFFF00",
-        "blocks": [
-            {"type": "text", "name": "Produto", "x": 24, "y": 108, "w": 352, "h": 46, "text": "LARANJA PERA SACO 2KG", "bind": "#pn", "font_family": "arial_black", "font_size": 21, "color": "#000000", "text_align": "center", "multiline": True, "z": 5},
-            {"type": "number", "name": "Preço", "x": 40, "y": 162, "w": 284, "h": 102, "bind": "#pp", "font_family": "impact", "font_size": 86, "color": "#000000", "show_rs": True, "style_mode": "rs_solid", "cartaz_italic": True, "z": 6},
-            {"type": "text", "name": "Unidade", "x": 322, "y": 232, "w": 56, "h": 28, "text": "KG", "bind": "#pu", "font_family": "arial_black", "font_size": 18, "color": "#000000", "text_align": "center", "z": 7},
         ],
     },
     # --- 4 BLOCOS AVULSOS CARTAZISTA BR ---
