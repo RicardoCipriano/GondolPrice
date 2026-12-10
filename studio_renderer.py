@@ -1019,12 +1019,21 @@ def _render_block_shape(canvas: Image.Image, blk: Dict[str, Any], ctx: Contexto)
 
         elif btype == "double_frame":
             rad = max(4, min(sw, sh) // 14)
-            dm.rounded_rectangle((0, 0, sw - 1, sh - 1), radius=rad, fill=1)
             inset = max(4, min(sw, sh) // 24)
+            bw = max(2, stroke_w or 2)
+            if blk.get("outline_only"):
+                out_m_custom = Image.new("1", (sw, sh), 0)
+                do = ImageDraw.Draw(out_m_custom)
+                do.rounded_rectangle((0, 0, sw - 1, sh - 1), radius=rad, outline=1, width=bw)
+                if sw > inset * 4 and sh > inset * 4:
+                    do.rounded_rectangle((inset, inset, sw - 1 - inset, sh - 1 - inset), radius=max(2, rad - inset // 2), outline=1, width=bw)
+                _paste_shape_mask(canvas, x, y, sw, sh, mask, raw_color, False, fill, True, stroke, bw, rot, ctx, out_m_custom)
+                return
+            dm.rounded_rectangle((0, 0, sw - 1, sh - 1), radius=rad, fill=1)
             if sw > inset * 4 and sh > inset * 4:
                 out_m_custom = Image.new("1", (sw, sh), 0)
                 do = ImageDraw.Draw(out_m_custom)
-                do.rounded_rectangle((inset, inset, sw - 1 - inset, sh - 1 - inset), radius=max(2, rad - inset // 2), outline=1, width=max(2, stroke_w or 2))
+                do.rounded_rectangle((inset, inset, sw - 1 - inset, sh - 1 - inset), radius=max(2, rad - inset // 2), outline=1, width=bw)
                 _paste_shape_mask(canvas, x, y, sw, sh, mask, raw_color, use_tone, fill, bg_transp, stroke, stroke_w, rot, ctx, out_m_custom)
                 return
 
