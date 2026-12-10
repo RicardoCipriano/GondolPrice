@@ -373,22 +373,6 @@ CARTAZISTA_CATALOG: List[Dict[str, Any]] = [
             {"type": "text", "name": "Unidade", "x": 322, "y": 232, "w": 56, "h": 28, "text": "KG", "bind": "#pu", "font_family": "arial_black", "font_size": 18, "color": "#000000", "text_align": "center", "z": 7},
         ],
     },
-    {
-        "id": "cartaz_hf_super_ofertas",
-        "kind": "template",
-        "title": "Hortifrúti: Super Ofertas",
-        "subtitle": "Colagem de frutas topo/base + selo SUPER OFERTAS",
-        "tag": "Cartaz",
-        "badge_color": "#00AA00",
-        "min_hint": "4.2\"+ (6C)",
-        "bg_mode": "image",
-        "bg_image": "/assets/cartaz_hf_super_ofertas.png",
-        "bg_color": "#FFFF00",
-        "blocks": [
-            {"type": "text", "name": "Produto", "x": 24, "y": 82, "w": 352, "h": 44, "text": "ABACAXI PÉROLA UNID.", "bind": "#pn", "font_family": "arial_black", "font_size": 20, "color": "#000000", "text_align": "center", "multiline": True, "z": 5},
-            {"type": "number", "name": "Preço", "x": 44, "y": 132, "w": 312, "h": 104, "bind": "#pp", "font_family": "impact", "font_size": 86, "color": "#FF0000", "show_rs": True, "style_mode": "rs_solid", "cartaz_italic": True, "cartaz_shadow": True, "cartaz_shadow_color": "#000000", "z": 6},
-        ],
-    },
     # --- 4 BLOCOS AVULSOS CARTAZISTA BR ---
     {
         "id": "bloco_topo_seta_oferta",
