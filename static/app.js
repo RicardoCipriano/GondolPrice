@@ -35,7 +35,7 @@ const COMMON_BLOCKS = [
   { type: "icon",      icon: "🛒",  label: "Ícones Setor" },
 ];
 
-const TONE_SUPPORTED_TYPES = ["rect", "circle", "starburst", "diagonal", "wave", "arch", "heart", "ribbon", "triangle", "badge", "atacarejo"];
+const TONE_SUPPORTED_TYPES = ["rect", "circle", "starburst", "diagonal", "wave", "arch", "heart", "ribbon", "triangle", "arrow_header", "brush_top", "wave_footer", "double_frame", "badge", "atacarejo"];
 
 const SECTOR_ICONS = [
   { id: "hortifruti", label: "Hortifrúti" },
@@ -154,19 +154,26 @@ function redo() {
 
 /* ---------- INIT ---------- */
 async function init() {
-  const [catResp, meResp] = await Promise.all([
+  const [catResp, meResp, czResp] = await Promise.all([
     fetch("/api/catalog"),
     fetch("/api/auth/me").catch(() => null),
+    fetch("/api/cartazista").catch(() => null),
   ]);
   state.catalog = await catResp.json();
   if (meResp && meResp.ok) {
     const meData = await meResp.json().catch(() => ({}));
     state.currentUser = meData.user || null;
   }
+  if (czResp && czResp.ok) {
+    const czData = await czResp.json().catch(() => ({}));
+    state.cartazista = czData.items || [];
+  } else {
+    state.cartazista = [];
+  }
 
   populateSelectors();
   renderCommonBlocks();
-  renderFavorites();
+  renderCartazistaPanel();
   bindEvents();
 
   // Restaura o rascunho atual somente se pertencer ao mesmo usuario logado (ao dar F5);
@@ -234,9 +241,6 @@ function populateSelectors() {
   mSel.appendChild(grpMore);
   if (grp6c.children.length) mSel.appendChild(grp6c);
   mSel.value = "ESL-42BWRY";
-
-  const fSel = $("tbFont");
-  fSel.innerHTML = state.catalog.fonts.map((f) => `<option value="${f.id}">${f.label}</option>`).join("");
 }
 
 function renderCommonBlocks() {
@@ -559,7 +563,7 @@ function renderTonePopover(curColor) {
   });
   const totalCount = tones.length + activePaletteColors().length;
   let html = `<div style="font-size:10px;color:var(--muted);margin-bottom:6px;">
-    <strong>GondolTone (${state.template.paleta})</strong> — ${totalCount} cores compatíveis com esta etiqueta
+    <strong>Jamtone (${state.template.paleta})</strong> — ${totalCount} cores compatíveis com esta etiqueta
   </div>`;
   Object.entries(byCat).forEach(([cat, items]) => {
     html += `<div class="tone-cat-title"><span>${cat}</span><span>${items.length}</span></div>`;
@@ -688,8 +692,6 @@ function renderToolbarSelection() {
   $("tbW").value = Math.round(blk.w);
   $("tbH").value = Math.round(blk.h);
   if ($("tbRot")) $("tbRot").value = Math.round(blk.rotation || 0);
-  if (blk.font_family) $("tbFont").value = blk.font_family;
-  if (blk.font_size) $("tbFontSize").value = blk.font_size;
   $("footerCoords").textContent = `${blk.name || blk.type} — X:${Math.round(blk.x)} Y:${Math.round(blk.y)} W:${Math.round(blk.w)} H:${Math.round(blk.h)} ↻${Math.round(blk.rotation || 0)}°`;
 }
 
@@ -891,7 +893,7 @@ function renderProperties() {
     const byCat = {};
     tones.forEach((t) => { (byCat[t.category] = byCat[t.category] || []).push(t); });
     const toneGroups = Object.entries(byCat).map(([cat, list]) =>
-      `<optgroup label="GondolTone — ${cat}">${list.map((t) => `<option value="${t.id}" ${val === t.id ? "selected" : ""}>${t.name}</option>`).join("")}</optgroup>`
+      `<optgroup label="Jamtone — ${cat}">${list.map((t) => `<option value="${t.id}" ${val === t.id ? "selected" : ""}>${t.name}</option>`).join("")}</optgroup>`
     ).join("");
     return `<select data-prop="${key}"><optgroup label="Cores Puras">${pureOpts}</optgroup>${toneGroups}</select>`;
   };
@@ -929,12 +931,12 @@ function renderProperties() {
         </select>
       </div>
       ${t.bg_mode === "solid" ? `
-        <div class="prop-field"><label>Bg-Color (Puras + GondolTone)</label>
+        <div class="prop-field"><label>Bg-Color (Puras + Jamtone)</label>
           <select data-tprop="bg_color">
             <optgroup label="Cores Puras">
               ${colors.map((c) => `<option value="${c}" ${t.bg_color === c ? "selected" : ""}>${colorLabel(c)}</option>`).join("")}
             </optgroup>
-            <optgroup label="GondolTone (${t.paleta})">
+            <optgroup label="Jamtone (${t.paleta})">
               ${supportedGondolTones(false).map((gt) => `<option value="${gt.id}" ${t.bg_color === gt.id ? "selected" : ""}>${gt.name} (${gt.category})</option>`).join("")}
             </optgroup>
           </select>
@@ -1010,6 +1012,16 @@ function renderProperties() {
   const fontOpts = state.catalog.fonts.map((f) =>
     `<option value="${f.id}" ${blk.font_family === f.id ? "selected" : ""}>${f.label}</option>`
   ).join("");
+  const cartazFxHtml = `
+    <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;">
+      <div style="font-size:10px;font-weight:700;color:#b91c1c;margin-bottom:4px;">ESTILO CARTAZISTA BR</div>
+      <div class="prop-row">
+        <label class="prop-check"><input type="checkbox" data-prop="cartaz_italic" ${blk.cartaz_italic ? "checked" : ""} /> Inclinado (~10°)</label>
+        <label class="prop-check"><input type="checkbox" data-prop="cartaz_shadow" ${blk.cartaz_shadow ? "checked" : ""} /> Sombra/Borda</label>
+      </div>
+      <label class="prop-check"><input type="checkbox" data-prop="cartaz_drybrush" ${blk.cartaz_drybrush ? "checked" : ""} /> Pincel Cerda Seca</label>
+    </div>
+  `;
 
   let specific = "";
   if (blk.type === "text") {
@@ -1041,6 +1053,7 @@ function renderProperties() {
         <label class="prop-check"><input type="checkbox" data-prop="strikethrough" ${blk.strikethrough ? "checked" : ""} /> Riscado (De)</label>
       </div>
       <label class="prop-check"><input type="checkbox" data-prop="auto_scale" ${blk.auto_scale ? "checked" : ""} /> Auto scale</label>
+      ${cartazFxHtml}
     `;
   } else if (blk.type === "number") {
     specific = `
@@ -1067,6 +1080,7 @@ function renderProperties() {
         <div class="prop-field"><label>Fundo Pílula</label>${colorSelect(blk.pill_bg, "pill_bg")}</div>
         <div class="prop-field"><label>Texto Pílula</label>${colorSelect(blk.pill_fg, "pill_fg")}</div>
       </div>` : ""}
+      ${cartazFxHtml}
     `;
   } else if (blk.type === "barcode") {
     specific = `
@@ -1107,7 +1121,7 @@ function renderProperties() {
         <div class="prop-field"><label>Cor da Borda</label>${colorSelect(blk.border_color || "#000000", "border_color")}</div>
       </div>
     `;
-  } else if (["diagonal", "wave", "arch", "heart", "ribbon", "triangle"].includes(blk.type)) {
+  } else if (["diagonal", "wave", "arch", "heart", "ribbon", "triangle", "arrow_header", "brush_top", "wave_footer", "double_frame"].includes(blk.type)) {
     specific = `
       ${blk.type === "diagonal" ? `
         <div class="prop-field"><label>Inclinação Diagonal (-0.48 a 0.48)</label>
@@ -1272,7 +1286,7 @@ function renderProperties() {
       <div class="prop-field"><label>Cor Fundo</label>${colorSelect(blk.bg_color || "#FFFFFF", "bg_color", blk.type === "icon")}</div>
     </div>
     ${TONE_SUPPORTED_TYPES.includes(blk.type) ? `
-      <div class="prop-field"><label>Paleta GondolTone (${state.template.paleta})</label>
+      <div class="prop-field"><label>Paleta Jamtone (${state.template.paleta})</label>
         <div class="prop-tone-grid">
           ${supportedGondolTones(true).map((gt) => `<button type="button" class="tone-chip ${blk.color === gt.id ? "active" : ""}" style="background:${gt.previewHex}" data-quick-color="${gt.id}" title="${gt.name}"></button>`).join("")}
         </div>
@@ -1429,30 +1443,103 @@ function renderBlockList() {
   });
 }
 
-/* ---------- FAVORITES ---------- */
-function renderFavorites() {
-  const q = ($("favSearch").value || "").trim().toLowerCase();
-  const box = $("favoritesList");
-  const filtered = state.favorites.filter((f) => f.label.toLowerCase().includes(q));
-  if (!filtered.length) {
-    box.innerHTML = `<div class="empty-msg">Nenhum favorito encontrado. Selecione um bloco e clique em "+ Fixar".</div>`;
+/* ---------- CARTAZISTA BR ---------- */
+state.czOpenGroups = state.czOpenGroups || { template: false, block_group: false };
+
+function renderCartazistaPanel() {
+  const box = $("cartazistaList");
+  if (!box) return;
+  const q = (($("czSearch")?.value) || "").trim().toLowerCase();
+  const allItems = state.cartazista || [];
+  const hintEl = $("czSizeHint");
+  if (hintEl) hintEl.textContent = `${allItems.length} modelos`;
+
+  const items = allItems.filter((it) =>
+    it.title.toLowerCase().includes(q) || it.subtitle.toLowerCase().includes(q) || it.tag.toLowerCase().includes(q)
+  );
+
+  const alertEl = $("czSizeAlert");
+  if (alertEl && state.template) {
+    const isSmall = (state.template.width || 0) < 380;
+    alertEl.style.display = isSmall ? "block" : "none";
+    if (isSmall) {
+      alertEl.textContent = "Dica: cartazes brilham em etiquetas 4.2\"+ (400×300 ou maiores).";
+    }
+  }
+
+  if (!items.length) {
+    box.innerHTML = `<div class="empty-msg">Nenhum item encontrado na biblioteca Cartaz.</div>`;
     return;
   }
-  box.innerHTML = filtered.map((f, idx) => `
-    <button class="quick-btn" data-fav-idx="${idx}">
-      <strong>★ ${esc(f.label)}</strong>
-      <span>Tipo: ${f.block.type}</span>
-    </button>
-  `).join("");
-  box.querySelectorAll("[data-fav-idx]").forEach((btn) => {
+
+  const groups = [
+    { key: "template", label: "Modelos de Cartaz", list: items.filter((x) => x.kind === "template") },
+    { key: "block_group", label: "Blocos de Cartaz", list: items.filter((x) => x.kind === "block_group") },
+  ].filter((g) => g.list.length > 0);
+
+  box.innerHTML = groups.map((g) => {
+    const isOpen = q.length > 0 || !!state.czOpenGroups[g.key];
+    return `
+      <div class="cz-group ${isOpen ? "is-open" : ""}" data-cz-group="${g.key}">
+        <button type="button" class="cz-group-btn" data-cz-toggle="${g.key}">
+          <span class="cz-group-left">
+            <span>${g.label}</span>
+            <span class="cz-group-count">${g.list.length}</span>
+          </span>
+          <span class="cz-chev">▾</span>
+        </button>
+        <div class="cz-group-body">
+          ${g.list.map((it) => `
+            <button class="cz-item" data-cz-id="${esc(it.id)}" data-cz-kind="${esc(it.kind)}">
+              <div class="cz-item-top">
+                <strong>${esc(it.title)}</strong>
+                <span class="cz-tag ${it.kind === "block_group" ? "is-block" : ""}">${esc(it.tag)}</span>
+              </div>
+              <span>${esc(it.subtitle)}</span>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  box.querySelectorAll("[data-cz-toggle]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const item = filtered[Number(btn.dataset.favIdx)];
-      const blk = { ...JSON.parse(JSON.stringify(item.block)), id: uid(item.block.type), x: 20, y: 20 };
-      state.template.blocks.push(blk);
-      state.selectedId = blk.id;
-      pushHistory(); syncAllUI(); scheduleRender(true);
+      const k = btn.dataset.czToggle;
+      state.czOpenGroups[k] = !state.czOpenGroups[k];
+      btn.closest(".cz-group")?.classList.toggle("is-open", state.czOpenGroups[k]);
     });
   });
+
+  box.querySelectorAll("[data-cz-id]").forEach((btn) => {
+    btn.addEventListener("click", () => applyCartazistaItem(btn.dataset.czId, btn.dataset.czKind));
+  });
+}
+
+async function applyCartazistaItem(itemId, kind) {
+  const t = state.template;
+  if (!t) return;
+  if (kind === "template" && t.blocks && t.blocks.length > 0) {
+    if (!confirm("Substituir os blocos atuais do editor por este Cartaz BR?")) return;
+  }
+  const qs = new URLSearchParams({
+    width: String(t.width || 400),
+    height: String(t.height || 300),
+    paleta: String(t.paleta || "BWRY"),
+    model_code: String(t.model_code || "ESL-42BWRY"),
+  });
+  const data = await fetch(`/api/cartazista/${encodeURIComponent(itemId)}?${qs.toString()}`).then((r) => r.json());
+  if (data.kind === "template" && data.template) {
+    state.template = data.template;
+    state.selectedId = null;
+    pushHistory(); syncAllUI(); fitZoom(); scheduleRender(true);
+  } else if (data.kind === "block_group" && Array.isArray(data.blocks)) {
+    const stamp = Date.now().toString(36).slice(-4);
+    const added = data.blocks.map((b, i) => ({ ...b, id: `${b.id}_${stamp}_${i}` }));
+    state.template.blocks.push(...added);
+    state.selectedId = added.length ? added[added.length - 1].id : state.selectedId;
+    pushHistory(); syncAllUI(); scheduleRender(true);
+  }
 }
 
 /* ---------- MODALS ---------- */
@@ -1985,8 +2072,16 @@ function bindEvents() {
 
   // Zoom
   $("zoomSelect").addEventListener("change", (e) => { state.zoom = Number(e.target.value); syncAllUI(); });
-  $("btnZoomIn").addEventListener("click", () => setZoom(Math.min(4, state.zoom + 0.5)));
-  $("btnZoomOut").addEventListener("click", () => setZoom(Math.max(0.5, state.zoom - 0.5)));
+  $("btnZoomIn").addEventListener("click", () => {
+    const snaps = [0.25, 0.35, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+    const next = snaps.find((s) => s > state.zoom + 0.01) ?? 4;
+    setZoom(next);
+  });
+  $("btnZoomOut").addEventListener("click", () => {
+    const snaps = [0.25, 0.35, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+    const prev = [...snaps].reverse().find((s) => s < state.zoom - 0.01) ?? 0.25;
+    setZoom(prev);
+  });
   $("btnZoomFit").addEventListener("click", fitZoom);
 
   // Undo / Redo / Rotate / Copy / Paste / Layer / Dup / Del
@@ -2056,8 +2151,8 @@ function bindEvents() {
     });
   });
 
-  // Coordenadas, rotacao e fonte na barra superior
-  [["tbX", "x"], ["tbY", "y"], ["tbW", "w"], ["tbH", "h"], ["tbRot", "rotation"], ["tbFontSize", "font_size"]].forEach(([id, prop]) => {
+  // Coordenadas e rotacao na barra superior
+  [["tbX", "x"], ["tbY", "y"], ["tbW", "w"], ["tbH", "h"], ["tbRot", "rotation"]].forEach(([id, prop]) => {
     const el = $(id);
     if (!el) return;
     el.addEventListener("change", () => {
@@ -2068,12 +2163,6 @@ function bindEvents() {
       blk[prop] = val;
       pushHistory(); syncAllUI(); scheduleRender(true);
     });
-  });
-  $("tbFont").addEventListener("change", () => {
-    const blk = selectedBlock();
-    if (!blk) return;
-    blk.font_family = $("tbFont").value;
-    pushHistory(); syncAllUI(); scheduleRender(true);
   });
   $("btnFontInc").addEventListener("click", () => adjustFont(2));
   $("btnFontDec").addEventListener("click", () => adjustFont(-2));
@@ -2092,17 +2181,8 @@ function bindEvents() {
     scheduleRender(true);
   });
 
-  // Favoritos
-  $("favSearch").addEventListener("input", renderFavorites);
-  $("btnFavSelected").addEventListener("click", () => {
-    const blk = selectedBlock();
-    if (!blk) return alert("Selecione um bloco para fixar nos favoritos.");
-    const label = prompt("Nome para este bloco favorito:", blk.name || blk.type);
-    if (!label) return;
-    state.favorites.push({ label, block: JSON.parse(JSON.stringify(blk)) });
-    localStorage.setItem("gondol_studio_favorites", JSON.stringify(state.favorites));
-    renderFavorites();
-  });
+  // Cartazista BR
+  $("czSearch")?.addEventListener("input", renderCartazistaPanel);
 
   // Preview, Save, Export
   $("btnPreviewModal").addEventListener("click", openPreviewModal);
@@ -2202,8 +2282,8 @@ function fitZoom() {
   const aw = Math.max(400, area.clientWidth - 140);
   const ah = Math.max(300, area.clientHeight - 120);
   const ratio = Math.min(aw / state.template.width, ah / state.template.height);
-  const snaps = [0.5, 1, 1.5, 2, 3, 4];
-  let best = 1;
+  const snaps = [0.25, 0.35, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+  let best = 0.25;
   for (const s of snaps) {
     if (s <= ratio) best = s;
   }

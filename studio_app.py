@@ -34,6 +34,7 @@ from studio_db import (
     save_template_db,
     upsert_label_model,
 )
+from studio_cartazista import build_cartazista_item, list_cartazista_items
 from studio_exporters import export_hypoink_zip, export_zkong_zip
 from studio_hardware import build_hardware_frame
 from studio_models import (
@@ -244,6 +245,25 @@ def get_catalog(request: Request) -> Dict[str, Any]:
         "bind_fields": BIND_FIELDS,
         "gondoltone": GONDOLTONE_PALETTE,
     }
+
+
+@app.get("/api/cartazista")
+def api_list_cartazista() -> Dict[str, Any]:
+    return {"items": list_cartazista_items()}
+
+
+@app.get("/api/cartazista/{item_id}")
+def api_get_cartazista(
+    item_id: str,
+    width: int = 400,
+    height: int = 300,
+    paleta: str = "BWRY",
+    model_code: str = "ESL-42BWRY",
+) -> Dict[str, Any]:
+    res = build_cartazista_item(item_id, width=width, height=height, paleta=paleta, model_code=model_code)
+    if not res:
+        raise HTTPException(status_code=404, detail="Modelo Cartazista BR nao encontrado")
+    return res
 
 
 @app.get("/api/models")

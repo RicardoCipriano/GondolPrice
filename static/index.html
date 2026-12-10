@@ -3,18 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GondolPrice — Editor E-Paper Studio</title>
-  <link rel="stylesheet" href="/static/styles.css?v=16" />
+  <title>DynaPrice — Editor E-Paper Studio</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20" />
 </head>
 <body>
   <div class="app-shell">
     <!-- TOP BAR -->
     <header class="topbar">
       <div class="brand">
-        <img src="/static/logo.png?v=2" alt="GondolPrice" class="brand-logo-img" />
-        <div class="brand-text">
-          <span class="brand-title">GondolPrice</span>
-        </div>
+        <img src="/static/logo_dynaprice.png?v=1" alt="DynaPrice" class="brand-logo-img" />
       </div>
 
       <nav class="mode-tabs" id="modeTabs">
@@ -58,7 +55,10 @@
         <div class="tool-group">
           <button class="icon-btn" id="btnZoomOut" title="Diminuir Zoom">－</button>
           <select id="zoomSelect" class="select-input compact">
+            <option value="0.25">25%</option>
+            <option value="0.35">35%</option>
             <option value="0.5">50%</option>
+            <option value="0.75">75%</option>
             <option value="1">100%</option>
             <option value="1.5" selected>150%</option>
             <option value="2">200%</option>
@@ -107,9 +107,6 @@
 
       <div class="toolbar-row secondary">
         <div class="tool-group">
-          <span class="mini-label">Fonte:</span>
-          <select id="tbFont" class="select-input compact"></select>
-          <input type="number" id="tbFontSize" class="num-input tiny" min="6" max="160" value="14" title="Tamanho da fonte" />
           <button class="icon-btn" id="btnFontDec" title="Diminuir fonte">A-</button>
           <button class="icon-btn" id="btnFontInc" title="Aumentar fonte">A+</button>
         </div>
@@ -119,7 +116,7 @@
         <div class="tool-group" style="position:relative;">
           <span class="mini-label">Cor:</span>
           <div id="tbSwatches" class="swatch-row"></div>
-          <button class="btn-tone-trigger" id="btnTonePopover" title="Paleta estendida GondolTone (cores ditherizadas para e-Ink)"><svg class="ri-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>GondolTone ▾</span></button>
+          <button class="btn-tone-trigger" id="btnTonePopover" title="Paleta estendida Jamtone (cores ditherizadas para e-Ink)"><svg class="ri-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Jamtone ▾</span></button>
           <div class="tone-popover" id="tonePopover"></div>
         </div>
 
@@ -157,14 +154,15 @@
           <div class="blocks-grid" id="commonBlocksGrid"></div>
         </div>
 
-        <div class="panel-section">
+        <div class="panel-section cartazista-section">
           <div class="panel-header">
-            <span>My Favorites</span>
-            <button class="link-btn" id="btnFavSelected" title="Salvar bloco selecionado nos favoritos">＋ Fixar</button>
+            <span>Cartaz</span>
+            <span class="cz-badge-count" id="czSizeHint">18 modelos</span>
           </div>
-          <input type="text" id="favSearch" class="text-input search-input" placeholder="Buscar favoritos..." />
-          <div id="favoritesList" class="favorites-list">
-            <div class="empty-msg">Nenhum favorito ainda. Selecione um bloco e clique em "+ Fixar".</div>
+          <input type="text" id="czSearch" class="text-input search-input" placeholder="Buscar cartaz ou bloco..." />
+          <div class="cz-size-alert" id="czSizeAlert" style="display:none;"></div>
+          <div id="cartazistaList" class="cartazista-list">
+            <div class="empty-msg">Carregando biblioteca Cartaz...</div>
           </div>
         </div>
       </aside>
@@ -340,6 +338,6 @@
     <button class="danger" data-ctx="del">🗑 Excluir elemento</button>
   </div>
 
-  <script src="/static/app.js?v=22"></script>
+  <script src="/static/app.js?v=27"></script>
 </body>
 </html>

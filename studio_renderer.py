@@ -459,6 +459,62 @@ def _draw_crisp_text(target_p: Image.Image, xy: Tuple[int, int], text: str,
     target_p.paste(fg_idx, (0, 0), mask)
 
 
+def _apply_cartazista_fx(sub: Image.Image, bg: int, fg: int, blk: Dict[str, Any], ctx: Contexto) -> Image.Image:
+    """Aplica inclinacao cartazista, cerda seca e sombra/contorno 1-bit em blocos de texto/preco."""
+    use_italic = bool(blk.get("cartaz_italic", False))
+    use_shadow = bool(blk.get("cartaz_shadow", False))
+    use_dry = bool(blk.get("cartaz_drybrush", False))
+    if not (use_italic or use_shadow or use_dry):
+        return sub
+
+    sw, sh = sub.size
+    if use_italic:
+        shear = 0.18  # ~10 graus para a direita (estilo cartazista rapido)
+        cy = sh / 2.0
+        sub = sub.transform((sw, sh), Image.AFFINE, (1.0, shear, -shear * cy, 0.0, 1.0, 0.0),
+                            resample=Image.NEAREST, fillcolor=bg)
+
+    # Extrai mascara binaria do primeiro plano (tudo que nao e bg)
+    fg_mask = sub.point(lambda p: 255 if p != bg else 0, mode="L").convert("1")
+
+    if use_dry:
+        # Textura deterministica de cerdas de pincel chato (riscos sutis nas hastes)
+        dpx = fg_mask.load()
+        for yy in range(sh):
+            # Linhas de cerda mais visiveis em tracos horizontais/medios
+            bristle = ((yy * 7 + (yy // 3) * 5) % 13)
+            if bristle in (0, 5):
+                for xx in range(sw):
+                    if dpx[xx, yy] and ((xx + yy * 3) % 11 < 3):
+                        dpx[xx, yy] = 0
+        # Reaplica mascara limpa no sub
+        clean = nova_tela(ctx, bg).resize((sw, sh))
+        clean.paste(sub, (0, 0), fg_mask)
+        sub = clean
+
+    if use_shadow:
+        from PIL import ImageFilter
+        pal = ctx.paleta
+        default_sh = K if fg != K else (R if R in PALETAS[pal] else W)
+        sh_col = resolve_color_idx(blk.get("cartaz_shadow_color"), pal, default_sh)
+        if sh_col == fg:
+            sh_col = W if fg != W else K
+        fsz = int(blk.get("font_size", 24))
+        off = max(2, min(6, round(fsz * 0.075)))
+
+        # Contorno 1px + sombra dura deslocada (+off, +off)
+        outline_l = fg_mask.convert("L").filter(ImageFilter.MaxFilter(3))
+        out_canvas = nova_tela(ctx, bg).resize((sw, sh))
+        shadow_only = Image.new("1", (sw, sh), 0)
+        shadow_only.paste(fg_mask, (off, off))
+        out_canvas.paste(sh_col, (0, 0), shadow_only)
+        out_canvas.paste(sh_col, (0, 0), outline_l.convert("1"))
+        out_canvas.paste(sub, (0, 0), fg_mask)
+        sub = out_canvas
+
+    return sub
+
+
 def _render_block_text(canvas: Image.Image, blk: Dict[str, Any], ctx: Contexto,
                        product: Optional[Dict[str, Any]]) -> None:
     w = max(4, int(round(blk.get("w", 100))))
@@ -543,6 +599,7 @@ def _render_block_text(canvas: Image.Image, blk: Dict[str, Any], ctx: Contexto,
     if show_border:
         d.rectangle((0, 0, sw - 1, sh - 1), outline=border_c, width=1)
 
+    sub = _apply_cartazista_fx(sub, bg, fg, blk, ctx)
     _paste_block(canvas, sub, x, y, rot, bg_transp, bg)
 
 
@@ -656,6 +713,7 @@ def _render_block_number(canvas: Image.Image, blk: Dict[str, Any], ctx: Contexto
     if blk.get("show_border"):
         d.rectangle((0, 0, sw - 1, sh - 1), outline=fg, width=1)
 
+    sub = _apply_cartazista_fx(sub, bg, fg, blk, ctx)
     _paste_block(canvas, sub, x, y, rot, bg_transp, bg)
 
 
@@ -873,7 +931,7 @@ def _render_block_shape(canvas: Image.Image, blk: Dict[str, Any], ctx: Contexto)
             dm.line((0, h // 2, w - 1, h // 2), fill=1, width=sw_l)
         _paste_shape_mask(canvas, x, y, w, h, mask, raw_color, False, fill, False, stroke, 0, rot, ctx, None)
 
-    elif btype in ("diagonal", "wave", "arch", "heart", "ribbon", "triangle"):
+    elif btype in ("diagonal", "wave", "arch", "heart", "ribbon", "triangle", "arrow_header", "brush_top", "wave_footer", "double_frame"):
         sw, sh = (h, w) if rot in (90, 270) else (w, h)
         mask = Image.new("1", (sw, sh), 0)
         dm = ImageDraw.Draw(mask)
@@ -930,6 +988,45 @@ def _render_block_shape(canvas: Image.Image, blk: Dict[str, Any], ctx: Contexto)
         elif btype == "triangle":
             pts = [(0, 0), (sw - 1, 0), (0, sh - 1)]
             dm.polygon(pts, fill=1)
+
+        elif btype == "arrow_header":
+            tip = max(8, min(sh // 2, round(sh * float(blk.get("tip_ratio", 0.34)))))
+            pts = [(0, 0), (sw - 1, 0), (sw - 1, sh - 1 - tip), (sw / 2.0, sh - 1), (0, sh - 1 - tip)]
+            dm.polygon(pts, fill=1)
+
+        elif btype == "brush_top":
+            amp = max(6, min(sh // 3, round(sh * float(blk.get("brush_amp", 0.22)))))
+            pts = [(0, 0), (sw - 1, 0)]
+            steps = max(28, sw // 10)
+            for i in range(steps, -1, -1):
+                px = (sw - 1) * i / steps
+                jag = abs(math.sin(i * 1.85) * 0.62 + math.cos(i * 4.1) * 0.38)
+                py = (sh - 1) - jag * amp
+                pts.append((px, py))
+            dm.polygon(pts, fill=1)
+
+        elif btype == "wave_footer":
+            steps = max(24, sw // 6)
+            left_y = round(sh * 0.58)
+            pts = []
+            for i in range(steps + 1):
+                t = i / steps
+                px = (sw - 1) * t
+                py = left_y * ((1.0 - t) ** 1.45)
+                pts.append((px, py))
+            pts.extend([(sw - 1, sh - 1), (0, sh - 1)])
+            dm.polygon(pts, fill=1)
+
+        elif btype == "double_frame":
+            rad = max(4, min(sw, sh) // 14)
+            dm.rounded_rectangle((0, 0, sw - 1, sh - 1), radius=rad, fill=1)
+            inset = max(4, min(sw, sh) // 24)
+            if sw > inset * 4 and sh > inset * 4:
+                out_m_custom = Image.new("1", (sw, sh), 0)
+                do = ImageDraw.Draw(out_m_custom)
+                do.rounded_rectangle((inset, inset, sw - 1 - inset, sh - 1 - inset), radius=max(2, rad - inset // 2), outline=1, width=max(2, stroke_w or 2))
+                _paste_shape_mask(canvas, x, y, sw, sh, mask, raw_color, use_tone, fill, bg_transp, stroke, stroke_w, rot, ctx, out_m_custom)
+                return
 
         out_m = None
         if stroke_w > 0 and pts:
@@ -1356,7 +1453,7 @@ def render_template(template: Dict[str, Any], product: Optional[Dict[str, Any]] 
             _render_block_barcode(img, blk, ctx, product)
         elif btype == "qrcode":
             _render_block_qrcode(img, blk, ctx, product)
-        elif btype in ("rect", "circle", "starburst", "line", "diagonal", "wave", "arch", "heart", "ribbon", "triangle"):
+        elif btype in ("rect", "circle", "starburst", "line", "diagonal", "wave", "arch", "heart", "ribbon", "triangle", "arrow_header", "brush_top", "wave_footer", "double_frame"):
             _render_block_shape(img, blk, ctx)
         elif btype == "image":
             _render_block_image(img, blk, ctx)

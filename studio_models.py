@@ -57,7 +57,15 @@ FONT_CATALOG: List[Dict[str, str]] = [
     {"id": "verdana_bold",  "label": "Verdana Bold",        "file": "verdanab.ttf"},
     {"id": "georgia_bold",  "label": "Georgia Bold",        "file": "georgiab.ttf"},
     {"id": "consolas_bold", "label": "Consolas Bold (Mono)","file": "consolab.ttf"},
-    {"id": "comic_bold",    "label": "Comic Sans Bold",     "file": "comicbd.ttf"},
+    {"id": "comic_bold",       "label": "Comic Sans Bold",           "file": "comicbd.ttf"},
+    {"id": "permanent_marker", "label": "Cartaz Pincel (Marker)",    "file": "PermanentMarker-Regular.ttf"},
+    {"id": "bangers",          "label": "Cartaz Impacto (Bangers)",  "file": "Bangers-Regular.ttf"},
+    {"id": "bebas_neue",       "label": "Cartaz Condensada (Bebas)", "file": "BebasNeue-Regular.ttf"},
+    {"id": "knewave",          "label": "Cartaz Pincel Grosso (Knewave)", "file": "Knewave-Regular.ttf"},
+    {"id": "sedgwick_ave",     "label": "Cartaz Pincel Chato (Sedgwick)", "file": "SedgwickAveDisplay-Regular.ttf"},
+    {"id": "caveat_brush",     "label": "Cartaz Pincel Solto (Caveat)",   "file": "CaveatBrush-Regular.ttf"},
+    {"id": "rubik_distressed", "label": "Cartaz Tinta Seca (Rubik)",      "file": "RubikDistressed-Regular.ttf"},
+    {"id": "oferta_do_dia",    "label": "Cartaz Oferta do Dia (BR)",      "file": "Oferta-do-Dia.ttf"},
 ]
 
 WIN_FONT_DIR = Path(r"C:\Windows\Fonts")
@@ -78,7 +86,15 @@ _FALLBACK_FONT_MAP: Dict[str, str] = {
     "verdana_bold":   "Poppins-Bold.ttf",
     "georgia_bold":   "Poppins-Bold.ttf",
     "consolas_bold":  "RobotoMono-Bold.ttf",
-    "comic_bold":     "Poppins-Bold.ttf",
+    "comic_bold":       "Poppins-Bold.ttf",
+    "permanent_marker": "PermanentMarker-Regular.ttf",
+    "bangers":          "Bangers-Regular.ttf",
+    "bebas_neue":       "BebasNeue-Regular.ttf",
+    "knewave":          "Knewave-Regular.ttf",
+    "sedgwick_ave":     "SedgwickAveDisplay-Regular.ttf",
+    "caveat_brush":     "CaveatBrush-Regular.ttf",
+    "rubik_distressed": "RubikDistressed-Regular.ttf",
+    "oferta_do_dia":    "Oferta-do-Dia.ttf",
 }
 
 FONTS_BY_ID: Dict[str, Path] = {}
