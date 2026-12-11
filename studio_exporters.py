@@ -3,6 +3,7 @@ import base64
 import datetime as dt
 import io
 import json
+import math
 import re
 import uuid
 import zipfile
@@ -164,6 +165,82 @@ def _fabric_common(obj_id: str, otype: str, left: float, top: float, width: floa
     }
 
 
+def _shape_polygon_points(btype: str, sw: float, sh: float, blk: Dict[str, Any]) -> List[Dict[str, float]]:
+    """Gera vertices (x, y) locais (0..sw, 0..sh) para exportar formas como polygon nativo Fabric.js."""
+    pts: List[Tuple[float, float]] = []
+    if btype == "arrow_header":
+        tip = max(8.0, min(sh / 2.0, sh * float(blk.get("tip_ratio", 0.34))))
+        pts = [(0.0, 0.0), (sw, 0.0), (sw, sh - tip), (sw / 2.0, sh), (0.0, sh - tip)]
+    elif btype == "starburst":
+        n_pts = max(8, min(36, int(blk.get("points", 16))))
+        cx, cy = sw / 2.0, sh / 2.0
+        rx_out, ry_out = sw / 2.0 - 1.0, sh / 2.0 - 1.0
+        rx_in, ry_in = rx_out * 0.68, ry_out * 0.68
+        for i in range(n_pts * 2):
+            ang = math.pi * i / n_pts - math.pi / 2.0
+            rx = rx_out if i % 2 == 0 else rx_in
+            ry = ry_out if i % 2 == 0 else ry_in
+            pts.append((round(cx + rx * math.cos(ang), 2), round(cy + ry * math.sin(ang), 2)))
+    elif btype == "diagonal":
+        slant = max(-0.48, min(0.48, float(blk.get("slant", 0.25))))
+        if slant >= 0:
+            dy = round(sh * slant, 2)
+            pts = [(0.0, 0.0), (sw, 0.0), (sw, sh - dy), (0.0, sh)]
+        else:
+            dy = round(sh * abs(slant), 2)
+            pts = [(0.0, dy), (sw, 0.0), (sw, sh), (0.0, sh)]
+    elif btype == "wave":
+        amp = max(2.0, min(sh / 3.0, sh * float(blk.get("wave_amp", 0.14))))
+        freq = max(1, min(6, int(blk.get("wave_count", 2))))
+        pts = [(0.0, 0.0), (sw, 0.0)]
+        steps = 28
+        for i in range(steps, -1, -1):
+            px = sw * i / steps
+            py = (sh - amp) + math.sin(i / steps * math.pi * 2 * freq) * amp
+            pts.append((round(px, 2), round(py, 2)))
+    elif btype == "brush_top":
+        amp = max(6.0, min(sh / 3.0, sh * float(blk.get("brush_amp", 0.22))))
+        pts = [(0.0, 0.0), (sw, 0.0)]
+        steps = 28
+        for i in range(steps, -1, -1):
+            px = sw * i / steps
+            jag = abs(math.sin(i * 1.85) * 0.62 + math.cos(i * 4.1) * 0.38)
+            pts.append((round(px, 2), round(sh - jag * amp, 2)))
+    elif btype == "wave_footer":
+        steps = 24
+        left_y = sh * 0.58
+        for i in range(steps + 1):
+            t = i / steps
+            pts.append((round(sw * t, 2), round(left_y * ((1.0 - t) ** 1.45), 2)))
+        pts.extend([(sw, sh), (0.0, sh)])
+    elif btype == "arch":
+        r = min(sw / 2.0, sh)
+        steps = 20
+        for i in range(steps + 1):
+            ang = math.pi + math.pi * i / steps
+            pts.append((round(sw / 2.0 + (sw / 2.0) * math.cos(ang), 2), round(r + r * math.sin(ang), 2)))
+        if sh > r:
+            pts.extend([(sw, sh), (0.0, sh)])
+    elif btype == "heart":
+        raw_pts = []
+        for i in range(40):
+            t = 2 * math.pi * i / 40
+            hx = 16 * (math.sin(t) ** 3)
+            hy = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+            raw_pts.append((hx, hy))
+        xs, ys = [p[0] for p in raw_pts], [p[1] for p in raw_pts]
+        minx, maxx = min(xs), max(xs)
+        miny, maxy = min(ys), max(ys)
+        pts = [(round((px - minx) / max(1e-6, maxx - minx) * sw, 2),
+                round((py - miny) / max(1e-6, maxy - miny) * sh, 2)) for px, py in raw_pts]
+    elif btype == "ribbon":
+        notch = max(6.0, min(sw / 3.0, sh * 0.45))
+        pts = [(0.0, 0.0), (sw, 0.0), (sw - notch, sh / 2.0), (sw, sh), (0.0, sh)]
+    elif btype == "triangle":
+        pts = [(0.0, 0.0), (sw, 0.0), (0.0, sh)]
+    return [{"x": round(x, 2), "y": round(y, 2)} for x, y in pts]
+
+
 def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
     """Gera pacote ZIP compativel com a plataforma Hypoink (Fabric.js 5.3.0 + show.png + .cond)."""
     w = int(template.get("width") or 250)
@@ -208,11 +285,112 @@ def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
         if btype == "rect" and not _is_gondoltone(blk.get("color")):
             bw_px = int(blk.get("border_width") or 0)
             bcol = _safe_hex(blk.get("border_color"), "#000000") if bw_px > 0 else None
-            rad = int(blk.get("radius") or 0)
+            rad = int(blk.get("border_radius") or blk.get("radius") or 0)
+            fill_col = "transparent" if blk.get("bg_transparent") else fg
             objects.append({
-                **_fabric_common(obj_id, "rect", bx, by, bw, bh, fg, stroke=bcol, stroke_width=bw_px, angle=rot),
+                **_fabric_common(obj_id, "rect", bx, by, bw, bh, fill_col, stroke=bcol, stroke_width=bw_px, angle=rot),
                 "rx": rad,
                 "ry": rad,
+            })
+
+        elif btype == "double_frame":
+            bw_px = max(2, int(blk.get("border_width") or 3))
+            bcol = _safe_hex(blk.get("border_color"), "#FF0000")
+            rad = max(4, int(min(bw, bh) // 14))
+            inset = max(4, int(min(bw, bh) // 24))
+            outer_fill = "transparent" if blk.get("outline_only") else fg
+            objects.append({
+                **_fabric_common(obj_id, "rect", bx, by, bw, bh, outer_fill, stroke=bcol, stroke_width=bw_px, angle=rot),
+                "rx": rad,
+                "ry": rad,
+            })
+            if bw > inset * 4 and bh > inset * 4:
+                objects.append({
+                    **_fabric_common(str(uuid.uuid4()), "rect", bx + inset, by + inset, bw - 2 * inset, bh - 2 * inset,
+                                     "transparent", stroke=bcol, stroke_width=bw_px, angle=rot),
+                    "rx": max(2, rad - inset // 2),
+                    "ry": max(2, rad - inset // 2),
+                })
+
+        elif btype == "circle":
+            bw_px = int(blk.get("border_width") or 0)
+            bcol = _safe_hex(blk.get("border_color"), "#000000") if bw_px > 0 else None
+            fill_col = "transparent" if blk.get("bg_transparent") else fg
+            if abs(bw - bh) <= 2:
+                objects.append({
+                    **_fabric_common(obj_id, "circle", bx, by, bw, bh, fill_col, stroke=bcol, stroke_width=bw_px, angle=rot),
+                    "radius": round(min(bw, bh) / 2.0, 2),
+                    "startAngle": 0,
+                    "endAngle": 360,
+                })
+            else:
+                objects.append({
+                    **_fabric_common(obj_id, "ellipse", bx, by, bw, bh, fill_col, stroke=bcol, stroke_width=bw_px, angle=rot),
+                    "rx": round(bw / 2.0, 2),
+                    "ry": round(bh / 2.0, 2),
+                })
+
+        elif btype == "line":
+            orient = blk.get("orientation", "horizontal")
+            sw_l = max(1.0, float(blk.get("stroke_width") or 2))
+            if orient == "vertical":
+                objects.append({
+                    **_fabric_common(obj_id, "rect", bx + bw / 2.0 - sw_l / 2.0, by, sw_l, bh, fg, angle=rot),
+                    "rx": 0, "ry": 0,
+                })
+            elif orient in ("diag_down", "diag_up"):
+                y1, y2 = (-bh / 2.0, bh / 2.0) if orient == "diag_down" else (bh / 2.0, -bh / 2.0)
+                objects.append({
+                    **_fabric_common(obj_id, "line", bx, by, bw, bh, fg, stroke=fg, stroke_width=int(sw_l), angle=rot),
+                    "x1": -bw / 2.0, "y1": y1, "x2": bw / 2.0, "y2": y2,
+                })
+            else:
+                objects.append({
+                    **_fabric_common(obj_id, "rect", bx, by + bh / 2.0 - sw_l / 2.0, bw, sw_l, fg, angle=rot),
+                    "rx": 0, "ry": 0,
+                })
+
+        elif btype in ("arrow_header", "starburst", "diagonal", "wave", "arch", "heart", "ribbon", "triangle", "brush_top", "wave_footer"):
+            bw_px = int(blk.get("border_width") or 0)
+            bcol = _safe_hex(blk.get("border_color"), "#000000") if bw_px > 0 else None
+            fill_col = "transparent" if blk.get("bg_transparent") else fg
+            pts = _shape_polygon_points(btype, bw, bh, blk)
+            objects.append({
+                **_fabric_common(obj_id, "polygon", bx, by, bw, bh, fill_col, stroke=bcol, stroke_width=bw_px, angle=rot),
+                "points": pts,
+                "pathOffset": {"x": round(bw / 2.0, 2), "y": round(bh / 2.0, 2)},
+            })
+
+        elif btype == "badge":
+            bg_b = _safe_hex(blk.get("bg_color"), "#FF0000")
+            fg_b = _safe_hex(blk.get("color"), "#FFFFFF")
+            rad = int(bh / 2) if blk.get("style", "pill") == "pill" else 4
+            objects.append({
+                **_fabric_common(obj_id, "rect", bx, by, bw, bh, bg_b, angle=rot),
+                "rx": rad, "ry": rad,
+            })
+            objects.append({
+                **_fabric_common(str(uuid.uuid4()), "textbox", bx + 4, by + max(2, (bh - 13) / 2), max(16, bw - 8), max(14, bh - 4), fg_b, angle=rot),
+                "fontFamily": "Arial", "fontWeight": "bold", "fontSize": max(9, min(18, int(bh * 0.52))),
+                "text": str(blk.get("text") or "OFERTA"), "textAlign": "center", "styles": [], "bind": blk.get("bind") or "",
+            })
+
+        elif btype == "atacarejo":
+            h_bg = _safe_hex(blk.get("header_bg"), "#FF0000")
+            h_fg = _safe_hex(blk.get("header_fg"), "#FFFFFF")
+            objects.append({**_fabric_common(obj_id, "rect", bx, by, bw, bh, "#FFFFFF", stroke="#000000", stroke_width=2), "rx": 4, "ry": 4})
+            objects.append({**_fabric_common(str(uuid.uuid4()), "rect", bx, by, bw, min(22, bh * 0.28), h_bg), "rx": 0, "ry": 0})
+            objects.append({
+                **_fabric_common(str(uuid.uuid4()), "textbox", bx + 4, by + 3, bw - 8, 16, h_fg),
+                "fontFamily": "Arial", "fontWeight": "bold", "fontSize": 11,
+                "text": str(blk.get("header_text") or "ATACADO"), "textAlign": "center", "styles": [], "bind": "",
+            })
+            objects.append({
+                **_fabric_common(str(uuid.uuid4()), "hprice", bx + 6, by + min(26, bh * 0.32), bw - 12, bh * 0.45, "#000000"),
+                "dot": ",", "text": str(blk.get("value") or "19.99"),
+                "fontFamily1": "Arial", "fontFamily2": "Arial",
+                "fontSize1": max(14, int(bh * 0.36)), "fontSize2": max(9, int(bh * 0.18)),
+                "fontWeight1": "bold", "fontWeight2": "bold", "decimal_size": 2, "bind": blk.get("bind") or "#vp",
             })
 
         elif btype in ("text", "date", "time"):
