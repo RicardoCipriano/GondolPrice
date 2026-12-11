@@ -316,41 +316,85 @@ def export_hypoink_zip(template: Dict[str, Any]) -> Tuple[bytes, str]:
             bw_px = int(blk.get("border_width") or 0)
             bcol = _safe_hex(blk.get("border_color"), "#000000") if bw_px > 0 else None
             fill_col = "transparent" if blk.get("bg_transparent") else fg
-            if abs(bw - bh) <= 2:
-                objects.append({
-                    **_fabric_common(obj_id, "circle", bx, by, bw, bh, fill_col, stroke=bcol, stroke_width=bw_px, angle=rot),
-                    "radius": round(min(bw, bh) / 2.0, 2),
-                    "startAngle": 0,
-                    "endAngle": 360,
-                })
-            else:
-                objects.append({
-                    **_fabric_common(obj_id, "ellipse", bx, by, bw, bh, fill_col, stroke=bcol, stroke_width=bw_px, angle=rot),
-                    "rx": round(bw / 2.0, 2),
-                    "ry": round(bh / 2.0, 2),
-                })
+            r = max(4.0, round(min(bw, bh) / 2.0, 2))
+            obj = {
+                **_fabric_common(obj_id, "circle", bx, by, r * 2.0, r * 2.0, fill_col, stroke=bcol, stroke_width=bw_px, angle=rot),
+                "radius": r,
+                "startAngle": 0,
+                "endAngle": 360,
+            }
+            if abs(bw - bh) > 2:
+                obj["scaleX"] = round(bw / (r * 2.0), 4)
+                obj["scaleY"] = round(bh / (r * 2.0), 4)
+            objects.append(obj)
+
+        elif btype == "triangle":
+            bw_px = int(blk.get("border_width") or 0)
+            bcol = _safe_hex(blk.get("border_color"), "#000000") if bw_px > 0 else None
+            fill_col = "transparent" if blk.get("bg_transparent") else fg
+            objects.append({
+                **_fabric_common(obj_id, "triangle", bx, by, bw, bh, fill_col, stroke=bcol, stroke_width=bw_px, angle=rot),
+            })
+
+        elif btype == "arrow_header":
+            # Decompoe seta OFERTA em 1 Rect + 1 Triangle invertido (100% nativos da Hypoink)
+            tip = max(8.0, min(bh / 2.0, round(bh * float(blk.get("tip_ratio", 0.34)), 2)))
+            body_h = max(4.0, round(bh - tip, 2))
+            objects.append({
+                **_fabric_common(obj_id, "rect", bx, by, bw, body_h, fg, stroke=None, stroke_width=0),
+                "rx": 0, "ry": 0,
+            })
+            objects.append({
+                **_fabric_common(str(uuid.uuid4()), "triangle", bx + bw, by + bh, bw, tip, fg, stroke=None, stroke_width=0, angle=180),
+            })
 
         elif btype == "line":
             orient = blk.get("orientation", "horizontal")
-            sw_l = max(1.0, float(blk.get("stroke_width") or 2))
+            sw_l = max(1, int(blk.get("stroke_width") or 2))
             if orient == "vertical":
                 objects.append({
-                    **_fabric_common(obj_id, "rect", bx + bw / 2.0 - sw_l / 2.0, by, sw_l, bh, fg, angle=rot),
-                    "rx": 0, "ry": 0,
+                    **_fabric_common(obj_id, "line", bx + bw / 2.0, by, 0, bh, "rgb(0,0,0)", stroke=fg, stroke_width=sw_l, angle=rot),
+                    "strokeUniform": True, "x1": 0, "x2": 0, "y1": round(-bh / 2.0, 2), "y2": round(bh / 2.0, 2),
                 })
             elif orient in ("diag_down", "diag_up"):
-                y1, y2 = (-bh / 2.0, bh / 2.0) if orient == "diag_down" else (bh / 2.0, -bh / 2.0)
+                y1, y2 = (round(-bh / 2.0, 2), round(bh / 2.0, 2)) if orient == "diag_down" else (round(bh / 2.0, 2), round(-bh / 2.0, 2))
                 objects.append({
-                    **_fabric_common(obj_id, "line", bx, by, bw, bh, fg, stroke=fg, stroke_width=int(sw_l), angle=rot),
-                    "x1": -bw / 2.0, "y1": y1, "x2": bw / 2.0, "y2": y2,
+                    **_fabric_common(obj_id, "line", bx, by, bw, bh, "rgb(0,0,0)", stroke=fg, stroke_width=sw_l, angle=rot),
+                    "strokeUniform": True, "x1": round(-bw / 2.0, 2), "x2": round(bw / 2.0, 2), "y1": y1, "y2": y2,
                 })
             else:
                 objects.append({
-                    **_fabric_common(obj_id, "rect", bx, by + bh / 2.0 - sw_l / 2.0, bw, sw_l, fg, angle=rot),
-                    "rx": 0, "ry": 0,
+                    **_fabric_common(obj_id, "line", bx, by + bh / 2.0, bw, 0, "rgb(0,0,0)", stroke=fg, stroke_width=sw_l, angle=rot),
+                    "strokeUniform": True, "x1": round(-bw / 2.0, 2), "x2": round(bw / 2.0, 2), "y1": 0, "y2": 0,
                 })
 
-        elif btype in ("arrow_header", "starburst", "diagonal", "wave", "arch", "heart", "ribbon", "triangle", "brush_top", "wave_footer"):
+        elif btype == "barcode":
+            bc_txt = str(blk.get("text") or "7891000100103")
+            bg_bc = _safe_hex(blk.get("bg_color"), "#FFFFFF")
+            b64, ix, iy, iw, ih = _render_single_block_png_b64(blk, paleta, w, h)
+            objects.append({
+                **_fabric_common(obj_id, "barcode", ix, iy, iw, ih, "rgb(0,0,0)", bg=bg_bc, stroke=None, stroke_width=0, angle=rot),
+                "cropX": 0,
+                "cropY": 0,
+                "src": b64,
+                "crossOrigin": None,
+                "filters": [],
+                "text": bc_txt,
+                "lineColor": fg,
+                "background": "",
+                "barWidth": 1,
+                "barHeight": max(10, int(round(ih))),
+                "displayValue": bool(blk.get("show_digits", False)),
+                "margin": 0,
+                "format": "CODE128",
+                "marginTop": "",
+                "marginBottom": "",
+                "marginLeft": "",
+                "marginRight": "",
+                "bind": blk.get("bind") or "#pc",
+            })
+
+        elif btype in ("starburst", "diagonal", "wave", "arch", "heart", "ribbon", "brush_top", "wave_footer"):
             bw_px = int(blk.get("border_width") or 0)
             bcol = _safe_hex(blk.get("border_color"), "#000000") if bw_px > 0 else None
             fill_col = "transparent" if blk.get("bg_transparent") else fg
