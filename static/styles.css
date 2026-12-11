@@ -34,7 +34,7 @@ html, body {
   height: 28px; width: auto; max-width: 150px; object-fit: contain; display: block; flex-shrink: 0;
 }
 .dither-compare-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 8px;
 }
 .dither-card {
   border: 2px solid var(--border); border-radius: 8px; padding: 8px; background: var(--surface-2);

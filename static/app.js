@@ -1608,7 +1608,7 @@ function renderImgModalTab(tab) {
   if (tab === "upload_new") {
     body.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:10px;">
-        <p style="margin:0;color:var(--muted);">Envie um PNG/JPG para a paleta <strong>${state.template.paleta}</strong> e compare <strong>Logos (Sólido)</strong> vs <strong>Fotos de Produto (Floyd-Steinberg)</strong> lado a lado:</p>
+        <p style="margin:0;color:var(--muted);">Envie um PNG/JPG para a paleta <strong>${state.template.paleta}</strong> e compare <strong>Logos (Sólido)</strong>, <strong>Bayer 4×4 (Reticulado)</strong> e <strong>Floyd-Steinberg (Fotos)</strong> lado a lado:</p>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <input type="file" id="imgUploadFile" accept="image/*" />
           <button class="btn btn-primary" id="btnDoUploadImg">Enviar &amp; Comparar</button>
@@ -1624,6 +1624,11 @@ function renderImgModalTab(tab) {
             <strong>Sem Dithering (Logos)</strong>
             <img id="cmpNearest" alt="Sem dithering" />
             <span>Ideal p/ logos e vetores</span>
+          </div>
+          <div class="dither-card" data-pick-dither="bayer">
+            <strong>Bayer 4×4 (Reticulado)</strong>
+            <img id="cmpBayer" alt="Bayer 4x4" />
+            <span>Sombreado uniforme p/ degradês</span>
           </div>
           <div class="dither-card selected" data-pick-dither="floyd_steinberg">
             <strong>Floyd-Steinberg (Fotos)</strong>
@@ -1646,12 +1651,13 @@ function renderImgModalTab(tab) {
         fd2.append("method", method);
         return fetch("/api/dither-preview", { method: "POST", body: fd2 }).then((r) => r.json());
       };
-      const [dpN, dpF] = await Promise.all([runD("nearest"), runD("floyd_steinberg")]);
+      const [dpN, dpB, dpF] = await Promise.all([runD("nearest"), runD("bayer"), runD("floyd_steinberg")]);
 
       state.selectedLibraryUrl = (up.serverless && up.data_url) ? up.data_url : up.url;
       state.selectedUploadDither = "floyd_steinberg";
       $("cmpOrig").src = up.data_url || up.url;
       $("cmpNearest").src = dpN.dithered;
+      $("cmpBayer").src = dpB.dithered;
       $("cmpFloyd").src = dpF.dithered;
       $("imgUploadStatus").textContent = `Salva como ${up.file} (${dpF.width}×${dpF.height} em ${dpF.paleta}) — clique na opção preferida`;
       $("imgUploadCompare").style.display = "grid";
